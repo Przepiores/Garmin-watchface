@@ -36,6 +36,8 @@ class HadesTheme extends ThemeBase {
     private const COLOR_AOD_MIN   = 0xA27C2C;
     private const COLOR_AOD_LAUR  = 0x4A3610;
     private const COLOR_AOD_HP    = 0x5A1B20;
+    private const COLOR_AOD_LAUR_ON = 0xA27C2C;   // reached part of the laurel in the AOD
+    private const COLOR_AOD_HP_ON   = 0xB02A36;   // filled part of the HP bar in the AOD
 
     // ── Layout, 454 px units ─────────────────────────────────────────
     private const LAUREL_R        = 196;
@@ -61,8 +63,6 @@ class HadesTheme extends ThemeBase {
     private var _fLab  as Graphics.VectorFont or Null = null;   // 15 em
     private var _fSm   as Graphics.VectorFont or Null = null;   // 17 em, bold
 
-    private var _steps as Number = 0;
-    private var _goal  as Number = 10000;
     private var _lit   as Number = -1;   // laurel stations lit in the static buffer
 
     public function initialize() {
@@ -119,16 +119,27 @@ class HadesTheme extends ThemeBase {
     // ================================================================
 
     private function refreshState() as Void {
+        _lit = stationsNow();
+    }
+
+    //! Laurel stations reached for the steps right now (0..LAUREL_N). Read-only, so the AOD can use it without touching _lit,
+    //! which tells drawStaticLayer whether the buffer is stale.
+    private function stationsNow() as Number {
+        var steps = 0;
+        var goal = 10000;
         var info = ActivityMonitor.getInfo();
-        _steps = 0;
-        _goal = 10000;
         if (info != null) {
-            if (info.steps != null) { _steps = info.steps; }
-            if (info.stepGoal != null) { _goal = info.stepGoal; }
+            if (info.steps != null) { steps = info.steps; }
+            if (info.stepGoal != null) { goal = info.stepGoal; }
         }
-        if (_goal <= 0) { _goal = 10000; }
-        var stations = (_steps * LAUREL_N + _goal / 2) / _goal;
-        _lit = (stations > LAUREL_N) ? LAUREL_N : stations;
+        if (goal <= 0) { goal = 10000; }
+        var stations = (steps * LAUREL_N + goal / 2) / goal;
+        return (stations > LAUREL_N) ? LAUREL_N : stations;
+    }
+
+    private function batteryPct() as Number {
+        var stats = System.getSystemStats();
+        return (stats != null && stats.battery != null) ? stats.battery.toNumber() : 0;
     }
 
     //! Re-render the static buffer only when the number of lit stations changes (at most 15 times a day).
@@ -397,13 +408,9 @@ class HadesTheme extends ThemeBase {
 
     //! The battery as Zagreus' HP: the red fill of the bar (from the bottom, shaded, cut into ten segments) and "HP 78%".
     public function drawBatteryRow(dc as Graphics.Dc) as Void {
-        var bat = 0;
-        var stats = System.getSystemStats();
-        if (stats != null && stats.battery != null) {
-            bat = stats.battery.toNumber();
-        }
+        var bat = batteryPct();
         var s = _scale;
-        if (bat > 0) {
+        if (bat > 1) {   // at 1% drawArc would see 314 to 314 whole degrees and draw a full circle
             var fill = -46 + 92 * bat / 100.0;
             var end = (fill < 0) ? fill + 360 : fill;
             dc.setPenWidth(px(11));
@@ -438,11 +445,25 @@ class HadesTheme extends ThemeBase {
         var cy = _centerY + (time.min % 7) * 5 - 15;
         var k  = AOD_SCALE * _scale;
 
+        // Track in a dim colour, the reached part over it in a brighter one: the same pixels, so the lit area does not grow.
         dc.setPenWidth(px(2));
         dc.setColor(COLOR_AOD_LAUR, Graphics.COLOR_TRANSPARENT);
         dc.drawArc(cx, cy, LAUREL_R * k, Graphics.ARC_CLOCKWISE, LAUREL_A0, LAUREL_A1);
         dc.setColor(COLOR_AOD_HP, Graphics.COLOR_TRANSPARENT);
         dc.drawArc(cx, cy, HP_R * k, Graphics.ARC_COUNTER_CLOCKWISE, HP_FROM, HP_TO);
+
+        var stations = stationsNow();
+        if (stations > 0) {
+            var step = (LAUREL_A0 - LAUREL_A1) / (LAUREL_N - 1.0);
+            dc.setColor(COLOR_AOD_LAUR_ON, Graphics.COLOR_TRANSPARENT);
+            dc.drawArc(cx, cy, LAUREL_R * k, Graphics.ARC_CLOCKWISE, LAUREL_A0 + 6, LAUREL_A0 - (stations - 1) * step);
+        }
+        var bat = batteryPct();
+        if (bat > 1) {   // drawArc uses whole degrees: at 1% both ends are 314 and it would draw a full circle
+            var fill = -46 + 92 * bat / 100.0;
+            dc.setColor(COLOR_AOD_HP_ON, Graphics.COLOR_TRANSPARENT);
+            dc.drawArc(cx, cy, HP_R * k, Graphics.ARC_COUNTER_CLOCKWISE, HP_FROM, (fill < 0) ? fill + 360 : fill);
+        }
 
         var hourX = cx + (HOUR_X - 227) * k;
         var baseY = cy + (HOUR_BASELINE - 227) * k;
