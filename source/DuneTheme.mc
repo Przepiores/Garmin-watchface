@@ -17,15 +17,16 @@ import Toybox.WatchUi;
 class DuneTheme extends ThemeBase {
 
     // ── Palettes ─────────────────────────────────────────────────────
-    // 0..9 sky bands, 10..19 dunes from far to near (shade, lit face), 20 base, 21..23 shadow, figure and cape, 24 crest line, 25 face
+    // 0..9 sky bands, 10..19 dunes from far to near (shade, lit face), 20 base, 21 shadow, 22..23 stillsuit and cloak of the Fremen,
+    // 24 crest line, 25 face, 26 lit parts of the suit and the head wrap, 27 eyes
     private const PALETTE_DAY = [
         0xEDA85A, 0xEFB066, 0xF1B872, 0xF3C07E, 0xF5C88A, 0xF7D097, 0xF8D7A4, 0xF9DEB1, 0xFAE3BB, 0xFBE7C3,
         0xE8B978, 0xF6D7A2, 0xDCA463, 0xF0C78A, 0xCF9150, 0xE9B571, 0xB56C33, 0xF0C587, 0x8F4C1D, 0xF0B868,
-        0x6B3414, 0x7D3F17, 0x241309, 0x5A2F18, 0xF8DCAA, 0xC08A5A];
+        0x6B3414, 0x6B3414, 0x1E1614, 0xE0B074, 0xF8DCAA, 0xB87C52, 0x43393A, 0x4FB4FF];
     private const PALETTE_NIGHT = [
         0x060817, 0x080B1D, 0x0B0E24, 0x0F122B, 0x141632, 0x1B1A3A, 0x231F42, 0x2C2549, 0x362B4F, 0x403154,
         0x2F2A4C, 0x4D466E, 0x28233F, 0x453D63, 0x211C35, 0x3D3558, 0x1A162B, 0x5A5078, 0x241A2A, 0x8D7FA8,
-        0x130D18, 0x0D0A16, 0x07050C, 0x4C4168, 0x8D82AD, 0x9A8A9C];
+        0x130D18, 0x0D0A16, 0x07060D, 0x85749C, 0x8D82AD, 0xA88C8C, 0x4E4972, 0x5FC0FF];
 
     // Indexes into the ink arrays below
     private const INK_HOUR = 0;
@@ -214,7 +215,7 @@ class DuneTheme extends ThemeBase {
         disc(dc, 325, 101, 2, 0xB98667);
     }
 
-    //! Replays the ops of a dune_bg_*.json: [type, palette index, pen width, ...coordinates]; type 1 = polygon,
+    //! Replays the ops of a dune_bg_*.json: [type, palette index, pen width, ...coordinates]; type 0 = dot (radius in place of the pen width), 1 = polygon,
     //! 2 = polyline. Shapes run past the screen edge on purpose.
     private function replayOps(dc as Graphics.Dc, resource as Lang.ResourceId) as Void {
         var s = _scale;
@@ -224,7 +225,9 @@ class DuneTheme extends ThemeBase {
         for (var i = 0; i < ops.size(); i++) {
             var op = ops[i] as Array<Numeric>;
             dc.setColor(palette[op[1] as Number], Graphics.COLOR_TRANSPARENT);
-            if (op[0] == 1) {
+            if (op[0] == 0) {
+                dc.fillCircle(op[3] * s, op[4] * s, op[2] * s);
+            } else if (op[0] == 1) {
                 var pts = [];
                 for (var j = 3; j + 1 < op.size(); j += 2) {
                     pts.add([op[j] * s, op[j + 1] * s]);
