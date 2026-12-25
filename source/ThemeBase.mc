@@ -316,6 +316,21 @@ class ThemeBase {
 
     // ── Shared utility methods ─────────────────────────────────────
 
+    //! Day is 06:00..18:00; the themes with a night version switch to it for the rest of the day.
+    protected function isNight() as Boolean {
+        var hour = System.getClockTime().hour;
+        return (hour >= 18 || hour < 6);
+    }
+
+    //! Linear mix of two RGB colours: t = 0 gives a, t = 1 gives b.
+    protected function mixColor(a as Number, b as Number, t as Float) as Number {
+        var u = 1.0 - t;
+        var r = (((a >> 16) & 0xFF) * u + ((b >> 16) & 0xFF) * t + 0.5).toNumber();
+        var g = (((a >> 8) & 0xFF) * u + ((b >> 8) & 0xFF) * t + 0.5).toNumber();
+        var c = ((a & 0xFF) * u + (b & 0xFF) * t + 0.5).toNumber();
+        return (r << 16) | (g << 8) | c;
+    }
+
     protected function getProp(key as String, defaultVal as Number) as Number {
         try {
             if (Application has :Properties) {

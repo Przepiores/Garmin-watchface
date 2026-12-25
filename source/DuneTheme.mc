@@ -7,60 +7,92 @@ import Toybox.Time;
 import Toybox.Time.Gregorian;
 import Toybox.WatchUi;
 
-//! Dune theme, "Zwoj" (coil) in the colours of the film: teal haze, pale dunes with cream crests, rusty sand and a wanderer in the foreground.
-//!  - the sandworm coiled around the rim is the step meter: 36 slots, one per 1/36 of the step goal, thickness grows with the slot,
-//!    lit slots are amber over rust, unlit ones a darker teal trench, the head stands at the progress;
-//!  - the backdrop (haze, four dune layers, sand, wanderer) is replayed from resources/json/dune_bg.json, generated from the approved concept;
-//!  - time is stacked (hours ink, minutes rust), the hour is a diamond and the minute a blue spark on the inner track;
+//! Dune theme: a sandworm travels around the rim of a desert face, by day in warm sand colours, by night (18:00..06:00) in violet with two moons.
+//!  - the rim is a trench in the sand, as wide as the worm and with the same ring rhythm; the worm is the step meter (72 steps of the goal)
+//!    and tears the sand open in front of its head;
+//!  - the dunes and the Fremen are replayed from resources/json/dune_bg_*.json, whose colours are indexes into PALETTE_DAY / PALETTE_NIGHT;
+//!  - time is stacked, the hour is a diamond and the minute a blue spark on the inner track;
 //!  - the battery is five water drops filled from the bottom.
 //! Geometry is given in 454 px units (the approved preview) and multiplied by _scale.
 class DuneTheme extends ThemeBase {
 
-    // ── Palette (measured on the film still) ────────────────────────
-    private const COLOR_INK       = 0x0E2326;   // hours and field values
-    private const COLOR_RUST      = 0x6E260B;   // minutes and labels
-    private const COLOR_CREAM     = 0xFFF6E0;   // battery percentage
-    private const COLOR_TRACK     = 0x4E7C77;   // inner ring and small ticks
-    private const COLOR_TRACK_DK  = 0x24504F;   // 12, 3, 6 and 9 o'clock ticks
-    private const COLOR_UNLIT     = 0x5F938E;   // worm slots not reached yet
-    private const COLOR_HEAD_LIP  = 0xEBB562;
-    private const COLOR_HEAD_EDGE = 0x6B3B12;
+    // ── Palettes ─────────────────────────────────────────────────────
+    // 0..9 sky bands, 10..19 dunes from far to near (shade, lit face), 20 base, 21..23 shadow, figure and cape, 24 crest line, 25 face
+    private const PALETTE_DAY = [
+        0xEDA85A, 0xEFB066, 0xF1B872, 0xF3C07E, 0xF5C88A, 0xF7D097, 0xF8D7A4, 0xF9DEB1, 0xFAE3BB, 0xFBE7C3,
+        0xE8B978, 0xF6D7A2, 0xDCA463, 0xF0C78A, 0xCF9150, 0xE9B571, 0xB56C33, 0xF0C587, 0x8F4C1D, 0xF0B868,
+        0x6B3414, 0x7D3F17, 0x241309, 0x5A2F18, 0xF8DCAA, 0xC08A5A];
+    private const PALETTE_NIGHT = [
+        0x060817, 0x080B1D, 0x0B0E24, 0x0F122B, 0x141632, 0x1B1A3A, 0x231F42, 0x2C2549, 0x362B4F, 0x403154,
+        0x2F2A4C, 0x4D466E, 0x28233F, 0x453D63, 0x211C35, 0x3D3558, 0x1A162B, 0x5A5078, 0x241A2A, 0x8D7FA8,
+        0x130D18, 0x0D0A16, 0x07050C, 0x4C4168, 0x8D82AD, 0x9A8A9C];
+
+    // Indexes into the ink arrays below
+    private const INK_HOUR = 0;
+    private const INK_MIN = 1;
+    private const INK_LABEL = 2;
+    private const INK_TAG = 3;
+    private const INK_VALUE = 4;
+    private const INK_TICK = 5;
+    private const INK_HAND = 6;
+    private const INK_DROP_OFF = 7;
+    private const INK_DROP_ON = 8;
+    private const INK_DROP_HI = 9;
+    private const INK_PCT = 10;
+    private const INK_DISC_OUT = 11;   // sun by day, a faint glow behind the hours by night
+    private const INK_DISC_IN = 12;
+    private const INKS_DAY = [0x2A1206, 0x93290A, 0x64230A, 0x6E260B, 0x2A1206, 0x4A1F0A, 0x2A1206, 0x83441C, 0xE4F6FF, 0x6DB9E6, 0xFFF0D6,
+        0xF9D79F, 0xFDEAC2];
+    private const INKS_NIGHT = [0xF4EAD8, 0xF2A24C, 0xC9A98C, 0xE0B27E, 0xF4EAD8, 0x8D82AD, 0xF4EAD8, 0x322A48, 0xD8EFFF, 0x5FA9DC, 0xE9E2F2,
+        0x121631, 0x181C3D];
+
+    // Rim: trench, its lit inner part, ripples, inner bank, edges, then the torn sand from dark to light
+    private const RIM_DAY   = [0xB06A30, 0xC98544, 0x8D4D1E, 0xF6D6A0, 0x7A3E18, 0xC98544, 0xE3AB68, 0xF6D6A0];
+    private const RIM_NIGHT = [0x1C1626, 0x292038, 0x3D3150, 0x74688F, 0x0A0710, 0x382C48, 0x5B4E70, 0x8D7FA8];
+    // Worm: belly, body, back, highlight, ring seams
+    private const WORM_DAY   = [0x5E2408, 0x97471A, 0xC8742F, 0xF0B670, 0x4C1C06];
+    private const WORM_NIGHT = [0x34160F, 0x6B3520, 0xA5633A, 0xE8B987, 0x260E09];
+
+    // Stars: x, y, radius
+    private const STARS = [160, 62, 1.6, 186, 46, 1.1, 262, 50, 1.5, 296, 66, 1.1, 148, 84, 1.0, 288, 104, 1.2, 168, 104, 1.1];
+
+    private const COLOR_HEAD_EDGE = 0x5A2A0E;
+    private const COLOR_HEAD_LIP  = 0xC97A2E;
+    private const COLOR_HEAD_FLAP = 0xEFB060;
     private const COLOR_HEAD_MAW  = 0x1B0E06;
+    private const COLOR_HEAD_CORE = 0xA8401A;
     private const COLOR_TEETH     = 0xF6EAD0;
     private const COLOR_SPARK_OUT = 0x0E2F52;
     private const COLOR_SPARK_MID = 0x2C8CE0;
     private const COLOR_SPARK_IN  = 0xEAF6FF;
-    private const COLOR_DROP_ON   = 0xDDF3FF;
-    private const COLOR_DROP_OFF  = 0x3F6E6C;
     private const COLOR_AOD_HOUR  = 0xC9C2A8;
     private const COLOR_AOD_MIN   = 0xB0762A;
+    private const COLOR_AOD_TICK  = 0x5A4A38;
 
-    // Lit slot colours by parity: [outer band, inner band]
-    private const LIT_EVEN = [0xE4953F, 0x8A4518];
-    private const LIT_ODD  = [0xD0822F, 0x783B12];
-
-    private const SLOTS = 36;
-    private const WORM_R = 224;
-    private const TRACK_R = 186;
+    private const SLOTS = 72;
+    private const WORM_R = 210.5;     // middle of the trench
+    private const WORM_W = 32.0;      // full width of the body, equal to the head
+    private const WORM_SPAN = 350.0;  // degrees covered by the worm when the goal is reached
     private const FONT_EM_TO_SIZE = 1.0;   // Swiss721 vector font: size = em, measured on the simulator (see the Hades theme)
 
     private var _fTime  as Graphics.VectorFont or Null = null;   // 120 px
-    private var _fValue as Graphics.VectorFont or Null = null;   // 27 px
+    private var _fValue as Graphics.VectorFont or Null = null;   // 24 px
     private var _fLabel as Graphics.VectorFont or Null = null;   // 15 px
-    private var _fPct   as Graphics.VectorFont or Null = null;   // 18 px
+    private var _fPct   as Graphics.VectorFont or Null = null;   // 16 px
 
     private var _steps    as Number = 0;
     private var _goal     as Number = 10000;
     private var _litCount as Number = -1;   // worm slots currently lit in the static buffer
+    private var _night    as Boolean = false;
 
     public function initialize() {
         ThemeBase.initialize();
-        _colorPrimary   = COLOR_INK;
+        _colorPrimary   = INKS_DAY[INK_HOUR];
         _colorSecondary = COLOR_AOD_MIN;
-        _colorAccent    = COLOR_RUST;
-        _colorDim       = COLOR_TRACK;
-        _colorAlert     = COLOR_RUST;
-        _colorTime      = COLOR_INK;
+        _colorAccent    = INKS_DAY[INK_MIN];
+        _colorDim       = COLOR_AOD_TICK;
+        _colorAlert     = INKS_DAY[INK_MIN];
+        _colorTime      = INKS_DAY[INK_HOUR];
     }
 
     // ================================================================
@@ -70,10 +102,11 @@ class DuneTheme extends ThemeBase {
     public function loadResources() as Void {
         readSteps();
         _litCount = litSlots();
+        _night = isNight();
         _fTime  = makeFont(120);
-        _fValue = makeFont(27);
+        _fValue = makeFont(24);
         _fLabel = makeFont(15);
-        _fPct   = makeFont(18);
+        _fPct   = makeFont(16);
         ThemeBase.loadResources();
     }
 
@@ -118,12 +151,14 @@ class DuneTheme extends ThemeBase {
         return (n > SLOTS) ? SLOTS : n;
     }
 
-    //! Re-render the static buffer only when the number of lit slots changes (at most 36 times a day).
+    //! Re-render the static buffer only when the worm grows (at most 72 times a day) or day turns into night.
     public function drawStaticLayer(dc as Graphics.Dc) as Void {
         readSteps();
         var lit = litSlots();
-        if (lit != _litCount) {
+        var night = isNight();
+        if (lit != _litCount || night != _night) {
             _litCount = lit;
+            _night = night;
             renderStaticBuffer();
         }
         ThemeBase.drawStaticLayer(dc);
@@ -138,43 +173,68 @@ class DuneTheme extends ThemeBase {
 
     public function drawBackground(dc as Graphics.Dc) as Void {
         if (dc has :setAntiAlias) { dc.setAntiAlias(true); }
-        drawBackdrop(dc);
+        drawSky(dc);
+        // Two resources (back to front) so that only one half of the ops sits on the heap at a time
+        replayOps(dc, Rez.JsonData.DuneBgA);
+        replayOps(dc, Rez.JsonData.DuneBgB);
+        drawTrench(dc);
         drawWorm(dc);
         drawTrack(dc);
     }
 
-    //! The backdrop is two resources (back to front) so that only about 5 kB of ops sit on the heap at a time.
-    private function drawBackdrop(dc as Graphics.Dc) as Void {
-        replayOps(dc, Rez.JsonData.DuneBgA);
-        replayOps(dc, Rez.JsonData.DuneBgB);
+    private function inks() as Array<Number> {
+        return _night ? INKS_NIGHT : INKS_DAY;
     }
 
-    //! Replays the ops of a dune_bg_*.json: [type, colour, pen width, ...coordinates]; type 0 = rectangle (x, y, w, h), 1 = convex polygon,
-    //! 2 = polyline, 3 = arc (centre x, y, radius, start and end degrees, clockwise). Shapes run past the screen edge on purpose.
+    private function disc(dc as Graphics.Dc, x as Numeric, y as Numeric, r as Numeric, color as Number) as Void {
+        dc.setColor(color, Graphics.COLOR_TRANSPARENT);
+        dc.fillCircle(x * _scale, y * _scale, r * _scale);
+    }
+
+    //! Ten sky bands with the sun behind the hours; at night a faint glow instead, stars and the two moons.
+    private function drawSky(dc as Graphics.Dc) as Void {
+        var palette = _night ? PALETTE_NIGHT : PALETTE_DAY;
+        for (var i = 0; i < 10; i++) {
+            dc.setColor(palette[i], Graphics.COLOR_TRANSPARENT);
+            dc.fillRectangle(0, (21 * i * _scale).toNumber(), _screenWidth, (((i == 9) ? 60 : 22) * _scale + 1).toNumber());
+        }
+        var ink = inks();
+        disc(dc, 227, 164, 104, ink[INK_DISC_OUT]);
+        disc(dc, 227, 164, 88, ink[INK_DISC_IN]);
+        if (!_night) { return; }
+        for (var i = 0; i < STARS.size(); i += 3) {
+            disc(dc, STARS[i], STARS[i + 1], STARS[i + 2], 0xDFE4FF);
+        }
+        disc(dc, 125, 114, 19, 0xE9DDC6);
+        disc(dc, 118, 110, 4, 0xCDBDA2);
+        disc(dc, 130, 121, 5, 0xCDBDA2);
+        disc(dc, 129, 107, 2.4, 0xCDBDA2);
+        disc(dc, 322, 98, 11, 0xD8A987);
+        disc(dc, 319, 95, 2.6, 0xB98667);
+        disc(dc, 325, 101, 2, 0xB98667);
+    }
+
+    //! Replays the ops of a dune_bg_*.json: [type, palette index, pen width, ...coordinates]; type 1 = polygon,
+    //! 2 = polyline. Shapes run past the screen edge on purpose.
     private function replayOps(dc as Graphics.Dc, resource as Lang.ResourceId) as Void {
         var s = _scale;
+        var palette = _night ? PALETTE_NIGHT : PALETTE_DAY;
         var data = WatchUi.loadResource(resource) as Dictionary;
         var ops = data["ops"] as Array;
         for (var i = 0; i < ops.size(); i++) {
             var op = ops[i] as Array<Numeric>;
-            var type = op[0];
-            dc.setColor(op[1], Graphics.COLOR_TRANSPARENT);
-            if (type == 0) {
-                dc.fillRectangle(op[3] * s, op[4] * s, op[5] * s, op[6] * s);
-            } else if (type == 1) {
+            dc.setColor(palette[op[1] as Number], Graphics.COLOR_TRANSPARENT);
+            if (op[0] == 1) {
                 var pts = [];
                 for (var j = 3; j + 1 < op.size(); j += 2) {
                     pts.add([op[j] * s, op[j + 1] * s]);
                 }
                 dc.fillPolygon(pts);
-            } else if (type == 2) {
+            } else {
                 dc.setPenWidth(px(op[2]));
                 for (var j = 3; j + 3 < op.size(); j += 2) {
                     dc.drawLine(op[j] * s, op[j + 1] * s, op[j + 2] * s, op[j + 3] * s);
                 }
-            } else {
-                dc.setPenWidth(px(op[2]));
-                dc.drawArc(op[3] * s, op[4] * s, op[5] * s, Graphics.ARC_CLOCKWISE, op[6], op[7]);
             }
         }
     }
@@ -185,68 +245,166 @@ class DuneTheme extends ThemeBase {
         return [cx + r * _scale * Math.sin(rad), cy - r * _scale * Math.cos(rad)] as [Float, Float];
     }
 
-    //! Slot k spans 10 degrees with a 0.9 degree gap each side; its radial thickness is 6 px growing to 26 px.
+    //! Ring seam across a band of width w: a shallow V that points along the way of the worm.
+    private function drawSeam(dc as Graphics.Dc, a as Numeric, w as Numeric) as Void {
+        var cx = _centerX.toFloat();
+        var cy = _centerY.toFloat();
+        var p0 = pt(WORM_R + w * 0.5, a, cx, cy);
+        var p1 = pt(WORM_R + w * 0.2, a + 2.0, cx, cy);
+        var p2 = pt(WORM_R - w * 0.2, a + 2.0, cx, cy);
+        var p3 = pt(WORM_R - w * 0.5, a, cx, cy);
+        dc.drawLine(p0[0], p0[1], p1[0], p1[1]);
+        dc.drawLine(p1[0], p1[1], p2[0], p2[1]);
+        dc.drawLine(p2[0], p2[1], p3[0], p3[1]);
+    }
+
+    private function ring(dc as Graphics.Dc, r as Numeric, w as Numeric, color as Number) as Void {
+        dc.setColor(color, Graphics.COLOR_TRANSPARENT);
+        dc.setPenWidth(px(w));
+        dc.drawCircle(_centerX, _centerY, r * _scale);
+    }
+
+    //! Angle where the head stands.
+    private function wormEnd() as Float {
+        var end = WORM_SPAN * _litCount / SLOTS;
+        return (end < 5.0) ? 5.0 : end;
+    }
+
+    //! The way still to go: a trench of the same width as the worm, then the sand torn up in front of the head.
+    private function drawTrench(dc as Graphics.Dc) as Void {
+        var c = _night ? RIM_NIGHT : RIM_DAY;
+        ring(dc, 211.5, 32, c[0]);
+        ring(dc, 205, 12, c[1]);
+        ring(dc, 225.6, 3, c[4]);
+        ring(dc, 195, 3, c[4]);
+        ring(dc, 193.2, 2, c[3]);
+        var end = wormEnd();
+        dc.setColor(c[2], Graphics.COLOR_TRANSPARENT);
+        for (var i = 1; i < 59; i++) {
+            if (6 * i > end + 12) {
+                dc.setPenWidth(px((i % 2 == 0) ? 2 : 1));
+                drawSeam(dc, 6 * i, (i % 2 == 0) ? 25 : 20);
+            }
+        }
+        // Three layers of torn sand, each a base and a row of spikes; squeezed when the head is close to its own tail
+        var q = (360.0 - end) / 20.0;
+        if (q > 1.0) { q = 1.0; }
+        drawSpikes(dc, end, 9.0 * q, 18.0 * q, 195.5, 225.5, 5, c[5]);
+        drawSpikes(dc, end, 6.5 * q, 13.5 * q, 197.0, 224.0, 5, c[6]);
+        drawSpikes(dc, end, 4.5 * q, 10.0 * q, 199.0, 222.0, 4, c[7]);
+        if (end < 330) {
+            var cx = _centerX.toFloat();
+            var cy = _centerY.toFloat();
+            var grains = [21, 204, 1.5, 23, 212, 1.3, 20.5, 219, 1.4, 26, 207, 1, 18, 198.5, 1.2];
+            for (var i = 0; i < grains.size(); i += 3) {
+                var g = pt(grains[i + 1], end + grains[i], cx, cy);
+                dc.fillCircle(g[0], g[1], grains[i + 2] * _scale);
+            }
+        }
+    }
+
+    //! A row of n spikes between the radii r0 and r1: valleys at end + low, tips at end + high (every other one shorter).
+    private function drawSpikes(dc as Graphics.Dc, end as Float, low as Float, high as Float, r0 as Float, r1 as Float, n as Number, color as Number) as Void {
+        var cx = _centerX.toFloat();
+        var cy = _centerY.toFloat();
+        dc.setColor(color, Graphics.COLOR_TRANSPARENT);
+        var step = (r1 - r0) / n;
+        for (var i = 0; i < n; i++) {
+            var a = r0 + step * i;
+            var b = a + step;
+            var tip = (i % 2 == 0) ? high * 0.86 : high;
+            dc.fillPolygon([pt(a, end - 3, cx, cy), pt(b, end - 3, cx, cy), pt(b, end + low, cx, cy), pt((a + b) / 2, end + tip, cx, cy), pt(a, end + low, cx, cy)]);
+        }
+    }
+
+    //! Body: four bands of colour in slices of 6 degrees, full width except for the tail, then the ring seams and the head.
     private function drawWorm(dc as Graphics.Dc) as Void {
         var cx = _centerX.toFloat();
         var cy = _centerY.toFloat();
-        dc.setColor(COLOR_UNLIT, Graphics.COLOR_TRANSPARENT);
-        for (var k = _litCount + 1; k < SLOTS; k++) {
-            var w = 6.0 + 20.0 * k / 35.0;
-            dc.fillPolygon([pt(WORM_R, 10 * k + 0.9, cx, cy), pt(WORM_R, 10 * k + 9.1, cx, cy),
-                pt(WORM_R - w, 10 * k + 9.1, cx, cy), pt(WORM_R - w, 10 * k + 0.9, cx, cy)]);
+        var c = _night ? WORM_NIGHT : WORM_DAY;
+        var end = wormEnd();
+        var tail = (end * 0.7 < 110.0) ? end * 0.7 : 110.0;
+        var n = Math.ceil(end / 6.0).toNumber();
+        var a0 = 0.0;
+        var w0 = 0.0;
+        for (var i = 1; i <= n; i++) {
+            var a1 = end * i / n;
+            var w1 = wormWidth(a1, tail);
+            drawSlice(dc, a0, a1, w0, w1, 0.5, -0.5, c[0]);
+            drawSlice(dc, a0, a1, w0, w1, 0.44, -0.24, c[1]);
+            drawSlice(dc, a0, a1, w0, w1, 0.44, 0.0, c[2]);
+            drawSlice(dc, a0, a1, w0, w1, 0.36, 0.24, c[3]);
+            a0 = a1;
+            w0 = w1;
         }
-        for (var k = 0; k < _litCount; k++) {
-            var w = 6.0 + 20.0 * k / 35.0;
-            var m = WORM_R - w * 0.46;
-            var colors = (k % 2 == 0) ? LIT_EVEN : LIT_ODD;
-            dc.setColor(colors[0], Graphics.COLOR_TRANSPARENT);
-            dc.fillPolygon([pt(WORM_R, 10 * k + 0.9, cx, cy), pt(WORM_R, 10 * k + 9.1, cx, cy),
-                pt(m, 10 * k + 9.1, cx, cy), pt(m, 10 * k + 0.9, cx, cy)]);
-            dc.setColor(colors[1], Graphics.COLOR_TRANSPARENT);
-            dc.fillPolygon([pt(m, 10 * k + 0.9, cx, cy), pt(m, 10 * k + 9.1, cx, cy),
-                pt(WORM_R - w, 10 * k + 9.1, cx, cy), pt(WORM_R - w, 10 * k + 0.9, cx, cy)]);
+        dc.setColor(c[4], Graphics.COLOR_TRANSPARENT);
+        for (var a = 6; a < end - 5; a += 6) {
+            dc.setPenWidth(px((a % 12 == 0) ? 2 : 1));
+            drawSeam(dc, a, wormWidth(a, tail));
         }
-        drawHead(dc, cx, cy);
+        var head = pt(WORM_R, end + 0.5, cx, cy);
+        dc.setColor(c[0], Graphics.COLOR_TRANSPARENT);
+        dc.fillCircle(head[0], head[1], 18.6 * _scale);
+        drawHead(dc, head[0], head[1], end);
     }
 
-    //! Head: lip disc, black maw, nine small teeth.
-    private function drawHead(dc as Graphics.Dc, cx as Float, cy as Float) as Void {
+    private function wormWidth(a as Numeric, tail as Float) as Float {
+        if (a >= tail) { return WORM_W; }
+        return (WORM_W * Math.sin(a / tail * Math.PI / 2)).toFloat();
+    }
+
+    //! Slice of the body between the angles a0 and a1; u and v are the edges of the band as fractions of the width, + is outwards.
+    private function drawSlice(dc as Graphics.Dc, a0 as Float, a1 as Float, w0 as Float, w1 as Float, u as Float, v as Float, color as Number) as Void {
+        var cx = _centerX.toFloat();
+        var cy = _centerY.toFloat();
+        dc.setColor(color, Graphics.COLOR_TRANSPARENT);
+        var a2 = a1 + 0.3;   // a hair of overlap hides the seams between the slices
+        dc.fillPolygon([pt(WORM_R + w0 * u, a0, cx, cy), pt(WORM_R + w1 * u, a2, cx, cy), pt(WORM_R + w1 * v, a2, cx, cy), pt(WORM_R + w0 * v, a0, cx, cy)]);
+    }
+
+    //! Head seen from the front: three flaps around a black maw with sixteen teeth.
+    private function drawHead(dc as Graphics.Dc, hx as Float, hy as Float, rot as Float) as Void {
         var s = _scale;
-        var hr = 17.5;
-        var hc = pt(WORM_R - hr + 0.5, 10 * _litCount + 4, cx, cy);
-        var hx = hc[0];
-        var hy = hc[1];
-        dc.setColor(COLOR_HEAD_LIP, Graphics.COLOR_TRANSPARENT);
-        dc.fillCircle(hx, hy, hr * s);
         dc.setColor(COLOR_HEAD_EDGE, Graphics.COLOR_TRANSPARENT);
-        dc.setPenWidth(px(1.5));
-        dc.drawCircle(hx, hy, (hr - 0.8) * s);
-        dc.setColor(COLOR_HEAD_MAW, Graphics.COLOR_TRANSPARENT);
-        dc.fillCircle(hx, hy, 11.8 * s);
-        dc.setColor(COLOR_TEETH, Graphics.COLOR_TRANSPARENT);
-        for (var j = 0; j < 9; j++) {
-            var a = 40 * j;
-            dc.fillPolygon([pt(11.6, a - 11, hx, hy), pt(11.6, a + 11, hx, hy), pt(4.2, a, hx, hy)]);
+        dc.fillCircle(hx, hy, 17 * s);
+        dc.setColor(COLOR_HEAD_LIP, Graphics.COLOR_TRANSPARENT);
+        dc.fillCircle(hx, hy, 15.4 * s);
+        dc.setPenWidth(px(2.4));
+        for (var i = 0; i < 3; i++) {
+            var a = rot + 120 * i;
+            dc.setColor(COLOR_HEAD_FLAP, Graphics.COLOR_TRANSPARENT);
+            dc.fillPolygon([pt(15.4, a - 40, hx, hy), pt(16, a - 14, hx, hy), pt(16, a + 14, hx, hy), pt(15.4, a + 40, hx, hy), pt(8.5, a + 26, hx, hy), pt(8.5, a - 26, hx, hy)]);
+            dc.setColor(COLOR_HEAD_EDGE, Graphics.COLOR_TRANSPARENT);
+            var p0 = pt(16.5, a + 60, hx, hy);
+            var p1 = pt(8.5, a + 60, hx, hy);
+            dc.drawLine(p0[0], p0[1], p1[0], p1[1]);
         }
+        dc.setColor(COLOR_HEAD_MAW, Graphics.COLOR_TRANSPARENT);
+        dc.fillCircle(hx, hy, 11.2 * s);
+        dc.setColor(COLOR_TEETH, Graphics.COLOR_TRANSPARENT);
+        for (var j = 0; j < 16; j++) {
+            var a = 22.5 * j;
+            dc.fillPolygon([pt(11.2, a - 8, hx, hy), pt(11.2, a + 8, hx, hy), pt(6.1, a, hx, hy)]);
+        }
+        dc.setColor(COLOR_HEAD_CORE, Graphics.COLOR_TRANSPARENT);
+        dc.fillCircle(hx, hy, 3.4 * s);
     }
 
-    //! Inner track with the twelve hour ticks, and the ARRAKIS tag above the hours.
+    //! The twelve hour ticks and the ARRAKIS tag above the hours.
     private function drawTrack(dc as Graphics.Dc) as Void {
         var cx = _centerX.toFloat();
         var cy = _centerY.toFloat();
-        dc.setColor(COLOR_TRACK, Graphics.COLOR_TRANSPARENT);
-        dc.setPenWidth(1);
-        dc.drawCircle(cx, cy, TRACK_R * _scale);
+        var ink = inks();
+        dc.setColor(ink[INK_TICK], Graphics.COLOR_TRANSPARENT);
         for (var h = 0; h < 12; h++) {
             var major = (h % 3 == 0);
-            dc.setColor(major ? COLOR_TRACK_DK : COLOR_TRACK, Graphics.COLOR_TRANSPARENT);
-            dc.setPenWidth(major ? px(2) : 1);
-            var p0 = pt(181, 30 * h, cx, cy);
-            var p1 = pt(191, 30 * h, cx, cy);
+            dc.setPenWidth(px(major ? 3.4 : 1.6));
+            var p0 = pt(major ? 177 : 181, 30 * h, cx, cy);
+            var p1 = pt(187, 30 * h, cx, cy);
             dc.drawLine(p0[0], p0[1], p1[0], p1[1]);
         }
-        dc.setColor(COLOR_RUST, Graphics.COLOR_TRANSPARENT);
-        drawBaselineText(dc, _centerX, 102 * _scale, pick(_fLabel, Graphics.FONT_XTINY), "ARRAKIS", Graphics.TEXT_JUSTIFY_CENTER, 5);
+        dc.setColor(ink[INK_TAG], Graphics.COLOR_TRANSPARENT);
+        drawBaselineText(dc, _centerX, 92 * _scale, pick(_fLabel, Graphics.FONT_XTINY), "ARRAKIS", Graphics.TEXT_JUSTIFY_CENTER, 6);
     }
 
     // ================================================================
@@ -259,9 +417,15 @@ class DuneTheme extends ThemeBase {
         var cx = _centerX.toFloat();
         var cy = _centerY.toFloat();
         var hA = (time.hour % 12 + time.min / 60.0) * 30;
-        dc.setColor(COLOR_INK, Graphics.COLOR_TRANSPARENT);
-        dc.fillPolygon([pt(179, hA, cx, cy), pt(TRACK_R, hA - 2.6, cx, cy), pt(193, hA, cx, cy), pt(TRACK_R, hA + 2.6, cx, cy)]);
-        var sp = pt(TRACK_R, 6 * time.min, cx, cy);
+        dc.setColor(inks()[INK_HAND], Graphics.COLOR_TRANSPARENT);
+        dc.fillPolygon([pt(169, hA, cx, cy), pt(178, hA - 3.4, cx, cy), pt(187, hA, cx, cy), pt(178, hA + 3.4, cx, cy)]);
+        // The spark leaves three embers behind
+        dc.setColor(COLOR_SPARK_MID, Graphics.COLOR_TRANSPARENT);
+        for (var i = 0; i < 3; i++) {
+            var e = pt(182, 6 * time.min - 6 - 4 * i, cx, cy);
+            dc.fillCircle(e[0], e[1], (2.4 - 0.6 * i) * _scale);
+        }
+        var sp = pt(182, 6 * time.min, cx, cy);
         dc.setColor(COLOR_SPARK_OUT, Graphics.COLOR_TRANSPARENT);
         dc.fillCircle(sp[0], sp[1], 8.5 * _scale);
         dc.setColor(COLOR_SPARK_MID, Graphics.COLOR_TRANSPARENT);
@@ -273,20 +437,21 @@ class DuneTheme extends ThemeBase {
     public function drawTime(dc as Graphics.Dc) as Void {
         var time = System.getClockTime();
         var font = pick(_fTime, Graphics.FONT_NUMBER_HOT);
-        dc.setColor(COLOR_INK, Graphics.COLOR_TRANSPARENT);
-        drawBaselineText(dc, _centerX, 210 * _scale, font, time.hour.format("%02d"), Graphics.TEXT_JUSTIFY_CENTER, 0);
-        dc.setColor(COLOR_RUST, Graphics.COLOR_TRANSPARENT);
-        drawBaselineText(dc, _centerX, 330 * _scale, font, time.min.format("%02d"), Graphics.TEXT_JUSTIFY_CENTER, 0);
+        var ink = inks();
+        dc.setColor(ink[INK_HOUR], Graphics.COLOR_TRANSPARENT);
+        drawBaselineText(dc, _centerX, 204 * _scale, font, time.hour.format("%02d"), Graphics.TEXT_JUSTIFY_CENTER, 0);
+        dc.setColor(ink[INK_MIN], Graphics.COLOR_TRANSPARENT);
+        drawBaselineText(dc, _centerX, 318 * _scale, font, time.min.format("%02d"), Graphics.TEXT_JUSTIFY_CENTER, 0);
     }
 
     public function drawDataFields(dc as Graphics.Dc) as Void {
-        drawField(dc, 104, 192, _fieldTopLeft);
-        drawField(dc, 349, 192, _fieldTopRight);
-        drawField(dc, 104, 294, _fieldBottomLeft);
-        drawField(dc, 349, 294, _fieldBottomRight);
+        drawField(dc, 109, 192, _fieldTopLeft);
+        drawField(dc, 347, 192, _fieldTopRight);
+        drawField(dc, 109, 292, _fieldBottomLeft);
+        drawField(dc, 345, 292, _fieldBottomRight);
     }
 
-    //! Label above the value, both centred on x; the value baseline is y. A date without a label gets the weekday, altitude gets an "m".
+    //! Label above the value, both centred on x; the value baseline is y. A date without a label gets the weekday; a short altitude gets the unit next to its label.
     private function drawField(dc as Graphics.Dc, x as Number, y as Number, type as Number) as Void {
         if (type == FIELD_OFF) { return; }
         var data = getFieldDataStr(type);
@@ -299,23 +464,14 @@ class DuneTheme extends ThemeBase {
         var fValue = pick(_fValue, Graphics.FONT_SMALL);
         var fLabel = pick(_fLabel, Graphics.FONT_XTINY);
 
+        if (type == FIELD_ALTITUDE && value.length() < 5) { label += " M"; }
+        var ink = inks();
         if (label.length() > 0) {
-            dc.setColor(COLOR_RUST, Graphics.COLOR_TRANSPARENT);
-            drawBaselineText(dc, x * _scale, (y - 30) * _scale, fLabel, label, Graphics.TEXT_JUSTIFY_CENTER, 2);
+            dc.setColor(ink[INK_LABEL], Graphics.COLOR_TRANSPARENT);
+            drawBaselineText(dc, x * _scale, (y - 29) * _scale, fLabel, label, Graphics.TEXT_JUSTIFY_CENTER, 2);
         }
-        if (type == FIELD_ALTITUDE) {
-            var gap = 5 * _scale;
-            var valueW = dc.getTextWidthInPixels(value, fValue);
-            var unitW = dc.getTextWidthInPixels("m", fLabel);
-            var left = x * _scale - (valueW + gap + unitW) / 2;
-            dc.setColor(COLOR_INK, Graphics.COLOR_TRANSPARENT);
-            drawBaselineText(dc, left, y * _scale, fValue, value, Graphics.TEXT_JUSTIFY_LEFT, 0);
-            dc.setColor(COLOR_RUST, Graphics.COLOR_TRANSPARENT);
-            drawBaselineText(dc, left + valueW + gap, y * _scale, fLabel, "m", Graphics.TEXT_JUSTIFY_LEFT, 0);
-        } else {
-            dc.setColor(COLOR_INK, Graphics.COLOR_TRANSPARENT);
-            drawBaselineText(dc, x * _scale, y * _scale, fValue, value, Graphics.TEXT_JUSTIFY_CENTER, 0);
-        }
+        dc.setColor(ink[INK_VALUE], Graphics.COLOR_TRANSPARENT);
+        drawBaselineText(dc, x * _scale, y * _scale, fValue, value, Graphics.TEXT_JUSTIFY_CENTER, 0);
     }
 
     //! Battery as five water drops, filled from the bottom, and the percentage.
@@ -328,21 +484,24 @@ class DuneTheme extends ThemeBase {
         var level = bat / 100.0 * 5;
         for (var i = 0; i < 5; i++) {
             var p = level - i;
-            drawDrop(dc, (168 + 21 * i) * _scale, 367 * _scale, (p > 1) ? 1.0 : ((p < 0) ? 0.0 : p));
+            drawDrop(dc, (208 + 20 * i) * _scale, 365 * _scale, (p > 1) ? 1.0 : ((p < 0) ? 0.0 : p));
         }
-        dc.setColor(COLOR_CREAM, Graphics.COLOR_TRANSPARENT);
-        drawBaselineText(dc, 266 * _scale, 374 * _scale, pick(_fPct, Graphics.FONT_XTINY), bat.toString() + "%", Graphics.TEXT_JUSTIFY_LEFT, 0);
+        dc.setColor(inks()[INK_PCT], Graphics.COLOR_TRANSPARENT);
+        drawBaselineText(dc, 297 * _scale, 370 * _scale, pick(_fPct, Graphics.FONT_XTINY), bat.toString() + "%", Graphics.TEXT_JUSTIFY_LEFT, 0);
     }
 
-    //! Drop of bulb radius 6: round bulb plus a pointed top. Partly filled drops are clipped to the part above the water line.
+    //! Drop of bulb radius 7: round bulb plus a pointed top. Partly filled drops are clipped to the part above the water line.
     private function drawDrop(dc as Graphics.Dc, cx as Float, cy as Float, p as Float) as Void {
-        var r = 6 * _scale;
-        dc.setColor(COLOR_DROP_OFF, Graphics.COLOR_TRANSPARENT);
+        var r = 7 * _scale;
+        var ink = inks();
+        dc.setColor(ink[INK_DROP_OFF], Graphics.COLOR_TRANSPARENT);
         dropShape(dc, cx, cy, r);
         if (p <= 0) { return; }
-        dc.setColor(COLOR_DROP_ON, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(ink[INK_DROP_ON], Graphics.COLOR_TRANSPARENT);
         if (p >= 1) {
             dropShape(dc, cx, cy, r);
+            dc.setColor(ink[INK_DROP_HI], Graphics.COLOR_TRANSPARENT);
+            dc.fillCircle(cx + 2.4 * _scale, cy + 1.5 * _scale, 1.7 * _scale);
             return;
         }
         var bot = cy + r;
@@ -369,10 +528,10 @@ class DuneTheme extends ThemeBase {
         var dy = (time.min % 7) * 5 - 15;
         var font = pick(_fTime, Graphics.FONT_NUMBER_HOT);
         dc.setColor(COLOR_AOD_HOUR, Graphics.COLOR_TRANSPARENT);
-        drawBaselineText(dc, _centerX + dx, 210 * _scale + dy, font, time.hour.format("%02d"), Graphics.TEXT_JUSTIFY_CENTER, 0);
+        drawBaselineText(dc, _centerX + dx, 204 * _scale + dy, font, time.hour.format("%02d"), Graphics.TEXT_JUSTIFY_CENTER, 0);
         dc.setColor(COLOR_AOD_MIN, Graphics.COLOR_TRANSPARENT);
-        drawBaselineText(dc, _centerX + dx, 330 * _scale + dy, font, time.min.format("%02d"), Graphics.TEXT_JUSTIFY_CENTER, 0);
-        dc.setColor(COLOR_TRACK, Graphics.COLOR_TRANSPARENT);
+        drawBaselineText(dc, _centerX + dx, 318 * _scale + dy, font, time.min.format("%02d"), Graphics.TEXT_JUSTIFY_CENTER, 0);
+        dc.setColor(COLOR_AOD_TICK, Graphics.COLOR_TRANSPARENT);
         dc.setPenWidth(px(2));
         var cx = _centerX.toFloat() + dx;
         var cy = _centerY.toFloat() + dy;
