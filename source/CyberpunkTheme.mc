@@ -11,7 +11,8 @@ import Toybox.WatchUi;
 //!  - towers in a slightly darker yellow stand on both sides, so they never run under the time;
 //!  - a readout plate with the four data fields sits above the time, which is black with a cyan shadow and has no glitch;
 //!  - the step meter is the city skyline: 24 buildings, black with lit windows up to the progress, pink for the next one, with a STEPS flag above it;
-//!  - the battery row on the black base is the only glitched element: slabs of the row are shifted over pink and cyan ghosts.
+//!  - the battery notches and the word POWER on the black base are the only glitched elements: slabs of them are shifted over pink and
+//!    cyan ghosts. The percentage stays whole so that it can be read.
 //! Geometry is given in 454 px units (the approved preview) and multiplied by _scale.
 class CyberpunkTheme extends ThemeBase {
 
@@ -263,7 +264,8 @@ class CyberpunkTheme extends ThemeBase {
         dc.fillRectangle(0, s(GROUND + 4), _screenWidth, px(2));
     }
 
-    //! Battery: ten slanted notches and POWER with the percentage. Each slab is clipped and drawn as a pink ghost, a cyan ghost and the row itself.
+    //! Battery: ten slanted notches and POWER with the percentage. Each slab of the notches and of the word is clipped
+    //! and drawn as a pink ghost, a cyan ghost and the row itself.
     private function drawPower(dc as Graphics.Dc) as Void {
         for (var i = 0; i < BAR_SLABS.size(); i += 4) {
             clipSlab(dc, BAR_SLABS[i], BAR_SLABS[i + 1]);
@@ -274,25 +276,34 @@ class CyberpunkTheme extends ThemeBase {
             drawNotches(dc, dx, COLOR_YELLOW, COLOR_NOTCH_OFF);
         }
         var font = pick(_fPower, Graphics.FONT_XTINY);
-        var text = "POWER " + _bat.toString() + "%";
+        // Only the word is cut into slabs: shifted slabs made the digits unreadable (a 5 looked like a 3)
+        var word = "POWER ";
+        var value = _bat.toString() + "%";
+        var step = spacingPx(1);
+        var wordW = spacedWidth(dc, word, font, step) + step;
+        var left = 227 * _scale - (wordW + spacedWidth(dc, value, font, step)) / 2;
         for (var i = 0; i < TEXT_SLABS.size(); i += 4) {
             clipSlab(dc, TEXT_SLABS[i], TEXT_SLABS[i + 1]);
-            var dx = TEXT_SLABS[i + 2];
-            var g = TEXT_SLABS[i + 3];
-            dc.setColor(COLOR_PINK, Graphics.COLOR_TRANSPARENT);
-            drawBaselineText(dc, (227 + dx - g) * _scale, 440 * _scale, font, text, Graphics.TEXT_JUSTIFY_CENTER, 1);
-            dc.setColor(COLOR_CYAN, Graphics.COLOR_TRANSPARENT);
-            drawBaselineText(dc, (227 + dx + g) * _scale, 440 * _scale, font, text, Graphics.TEXT_JUSTIFY_CENTER, 1);
-            dc.setColor(COLOR_YELLOW, Graphics.COLOR_TRANSPARENT);
-            drawBaselineText(dc, (227 + dx) * _scale, 440 * _scale, font, text, Graphics.TEXT_JUSTIFY_CENTER, 1);
+            drawGhosted(dc, left + TEXT_SLABS[i + 2] * _scale, font, word, TEXT_SLABS[i + 3]);
         }
         dc.clearClip();
+        drawGhosted(dc, left + wordW, font, value, 1);
         dc.setColor(COLOR_PINK, Graphics.COLOR_TRANSPARENT);
         dc.fillRectangle(s(106), s(410), s(18), px(3));
         dc.fillRectangle(s(304), s(433), s(14), px(3));
         dc.setColor(COLOR_CYAN, Graphics.COLOR_TRANSPARENT);
         dc.fillRectangle(s(330), s(409), s(24), px(2));
         dc.fillRectangle(s(140), s(429), s(12), px(2));
+    }
+
+    //! Text of the battery row over a pink ghost on the left and a cyan one on the right, g units away.
+    private function drawGhosted(dc as Graphics.Dc, x as Numeric, font, text as String, g as Numeric) as Void {
+        dc.setColor(COLOR_PINK, Graphics.COLOR_TRANSPARENT);
+        drawBaselineText(dc, x - g * _scale, 440 * _scale, font, text, Graphics.TEXT_JUSTIFY_LEFT, 1);
+        dc.setColor(COLOR_CYAN, Graphics.COLOR_TRANSPARENT);
+        drawBaselineText(dc, x + g * _scale, 440 * _scale, font, text, Graphics.TEXT_JUSTIFY_LEFT, 1);
+        dc.setColor(COLOR_YELLOW, Graphics.COLOR_TRANSPARENT);
+        drawBaselineText(dc, x, 440 * _scale, font, text, Graphics.TEXT_JUSTIFY_LEFT, 1);
     }
 
     private function clipSlab(dc as Graphics.Dc, y as Number, h as Number) as Void {

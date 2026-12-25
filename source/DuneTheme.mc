@@ -74,6 +74,9 @@ class DuneTheme extends ThemeBase {
     private const WORM_R = 210.5;     // middle of the trench
     private const WORM_W = 32.0;      // full width of the body, equal to the head
     private const WORM_SPAN = 350.0;  // degrees covered by the worm when the goal is reached
+    // Colour bands of the body (belly, body, back, highlight): outer and inner edge as fractions of the width, + is outwards
+    private const BAND_OUT = [0.5, 0.44, 0.44, 0.36];
+    private const BAND_IN  = [-0.5, -0.24, 0.0, 0.24];
     private const FONT_EM_TO_SIZE = 1.0;   // Swiss721 vector font: size = em, measured on the simulator (see the Hades theme)
 
     private var _fTime  as Graphics.VectorFont or Null = null;   // 120 px
@@ -250,15 +253,23 @@ class DuneTheme extends ThemeBase {
 
     //! Ring seam across a band of width w: a shallow V that points along the way of the worm.
     private function drawSeam(dc as Graphics.Dc, a as Numeric, w as Numeric) as Void {
-        var cx = _centerX.toFloat();
-        var cy = _centerY.toFloat();
-        var p0 = pt(WORM_R + w * 0.5, a, cx, cy);
-        var p1 = pt(WORM_R + w * 0.2, a + 2.0, cx, cy);
-        var p2 = pt(WORM_R - w * 0.2, a + 2.0, cx, cy);
-        var p3 = pt(WORM_R - w * 0.5, a, cx, cy);
-        dc.drawLine(p0[0], p0[1], p1[0], p1[1]);
-        dc.drawLine(p1[0], p1[1], p2[0], p2[1]);
-        dc.drawLine(p2[0], p2[1], p3[0], p3[1]);
+        // One sine and cosine for the whole seam: the inner points stand 2 degrees further, sin and cos of 2 degrees are constants
+        var rad = a * Math.PI / 180.0;
+        var sn = Math.sin(rad) * _scale;
+        var cs = Math.cos(rad) * _scale;
+        var sn2 = sn * 0.999391 + cs * 0.034899;
+        var cs2 = cs * 0.999391 - sn * 0.034899;
+        var r0 = WORM_R + w * 0.5;
+        var r1 = WORM_R + w * 0.2;
+        var r2 = WORM_R - w * 0.2;
+        var r3 = WORM_R - w * 0.5;
+        var x1 = _centerX + r1 * sn2;
+        var y1 = _centerY - r1 * cs2;
+        var x2 = _centerX + r2 * sn2;
+        var y2 = _centerY - r2 * cs2;
+        dc.drawLine(_centerX + r0 * sn, _centerY - r0 * cs, x1, y1);
+        dc.drawLine(x1, y1, x2, y2);
+        dc.drawLine(x2, y2, _centerX + r3 * sn, _centerY - r3 * cs);
     }
 
     private function ring(dc as Graphics.Dc, r as Numeric, w as Numeric, color as Number) as Void {
@@ -320,25 +331,26 @@ class DuneTheme extends ThemeBase {
         }
     }
 
-    //! Body: four bands of colour in slices of 6 degrees, full width except for the tail, then the ring seams and the head.
+    //! Body: four bands of colour, then the ring seams and the head. The tail is made of slices of 6 degrees, the rest has a constant width
+    //! and takes one arc per band.
     private function drawWorm(dc as Graphics.Dc) as Void {
         var cx = _centerX.toFloat();
         var cy = _centerY.toFloat();
         var c = _night ? WORM_NIGHT : WORM_DAY;
         var end = wormEnd();
         var tail = (end * 0.7 < 110.0) ? end * 0.7 : 110.0;
-        var n = Math.ceil(end / 6.0).toNumber();
+        var n = Math.ceil(tail / 6.0).toNumber();
         var a0 = 0.0;
         var w0 = 0.0;
         for (var i = 1; i <= n; i++) {
-            var a1 = end * i / n;
+            var a1 = tail * i / n;
             var w1 = wormWidth(a1, tail);
-            drawSlice(dc, a0, a1, w0, w1, 0.5, -0.5, c[0]);
-            drawSlice(dc, a0, a1, w0, w1, 0.44, -0.24, c[1]);
-            drawSlice(dc, a0, a1, w0, w1, 0.44, 0.0, c[2]);
-            drawSlice(dc, a0, a1, w0, w1, 0.36, 0.24, c[3]);
+            drawSlice(dc, a0, a1, w0, w1, c);
             a0 = a1;
             w0 = w1;
+        }
+        for (var i = 0; i < 4; i++) {
+            bodyArc(dc, tail - 0.3, end, BAND_OUT[i], BAND_IN[i], c[i]);
         }
         dc.setColor(c[4], Graphics.COLOR_TRANSPARENT);
         for (var a = 6; a < end - 5; a += 6) {
@@ -356,13 +368,34 @@ class DuneTheme extends ThemeBase {
         return (WORM_W * Math.sin(a / tail * Math.PI / 2)).toFloat();
     }
 
-    //! Slice of the body between the angles a0 and a1; u and v are the edges of the band as fractions of the width, + is outwards.
-    private function drawSlice(dc as Graphics.Dc, a0 as Float, a1 as Float, w0 as Float, w1 as Float, u as Float, v as Float, color as Number) as Void {
-        var cx = _centerX.toFloat();
-        var cy = _centerY.toFloat();
+    //! One colour band of the body between two clock angles, at full width; u and v are its edges as in BAND_OUT and BAND_IN.
+    private function bodyArc(dc as Graphics.Dc, a0 as Float, a1 as Float, u as Float, v as Float, color as Number) as Void {
+        var g0 = 90.0 - a1;
+        var g1 = 90.0 - a0;
+        if (g0 < 0) { g0 += 360.0; }
+        if (g1 < 0) { g1 += 360.0; }
         dc.setColor(color, Graphics.COLOR_TRANSPARENT);
-        var a2 = a1 + 0.3;   // a hair of overlap hides the seams between the slices
-        dc.fillPolygon([pt(WORM_R + w0 * u, a0, cx, cy), pt(WORM_R + w1 * u, a2, cx, cy), pt(WORM_R + w1 * v, a2, cx, cy), pt(WORM_R + w0 * v, a0, cx, cy)]);
+        dc.setPenWidth(px(WORM_W * (u - v)));
+        dc.drawArc(_centerX, _centerY, (WORM_R + WORM_W * (u + v) / 2) * _scale, Graphics.ARC_COUNTER_CLOCKWISE, g0, g1);
+    }
+
+    //! Slice of the tail between the angles a0 and a1, where the body is w0 and w1 wide: all four colour bands.
+    private function drawSlice(dc as Graphics.Dc, a0 as Float, a1 as Float, w0 as Float, w1 as Float, c as Array<Number>) as Void {
+        var rad = a0 * Math.PI / 180.0;
+        var s0 = Math.sin(rad) * _scale;
+        var c0 = Math.cos(rad) * _scale;
+        rad = (a1 + 0.3) * Math.PI / 180.0;   // a hair of overlap hides the seams between the slices
+        var s1 = Math.sin(rad) * _scale;
+        var c1 = Math.cos(rad) * _scale;
+        for (var i = 0; i < 4; i++) {
+            var r0 = WORM_R + w0 * BAND_OUT[i];
+            var r1 = WORM_R + w1 * BAND_OUT[i];
+            var r2 = WORM_R + w1 * BAND_IN[i];
+            var r3 = WORM_R + w0 * BAND_IN[i];
+            dc.setColor(c[i], Graphics.COLOR_TRANSPARENT);
+            dc.fillPolygon([[_centerX + r0 * s0, _centerY - r0 * c0], [_centerX + r1 * s1, _centerY - r1 * c1],
+                [_centerX + r2 * s1, _centerY - r2 * c1], [_centerX + r3 * s0, _centerY - r3 * c0]]);
+        }
     }
 
     //! Head seen from the front: three flaps around a black maw with sixteen teeth.
@@ -477,7 +510,7 @@ class DuneTheme extends ThemeBase {
         drawBaselineText(dc, x * _scale, y * _scale, fValue, value, Graphics.TEXT_JUSTIFY_CENTER, 0);
     }
 
-    //! Battery as five water drops, filled from the bottom, and the percentage.
+    //! Battery as five water drops, filled from the bottom, and the percentage. "100%" ends inside the track of the hour diamond (radius 169).
     public function drawBatteryRow(dc as Graphics.Dc) as Void {
         var bat = 0;
         var stats = System.getSystemStats();
@@ -487,10 +520,10 @@ class DuneTheme extends ThemeBase {
         var level = bat / 100.0 * 5;
         for (var i = 0; i < 5; i++) {
             var p = level - i;
-            drawDrop(dc, (208 + 20 * i) * _scale, 365 * _scale, (p > 1) ? 1.0 : ((p < 0) ? 0.0 : p));
+            drawDrop(dc, (206 + 17 * i) * _scale, 362 * _scale, (p > 1) ? 1.0 : ((p < 0) ? 0.0 : p));
         }
         dc.setColor(inks()[INK_PCT], Graphics.COLOR_TRANSPARENT);
-        drawBaselineText(dc, 297 * _scale, 370 * _scale, pick(_fPct, Graphics.FONT_XTINY), bat.toString() + "%", Graphics.TEXT_JUSTIFY_LEFT, 0);
+        drawBaselineText(dc, 285 * _scale, 367 * _scale, pick(_fPct, Graphics.FONT_XTINY), bat.toString() + "%", Graphics.TEXT_JUSTIFY_LEFT, 0);
     }
 
     //! Drop of bulb radius 7: round bulb plus a pointed top. Partly filled drops are clipped to the part above the water line.

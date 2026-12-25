@@ -193,7 +193,7 @@ class DawnwalkerTheme extends ThemeBase {
         return [p[0] * _scale, p[1] * _scale] as [Float, Float];
     }
 
-    //! Day: glow behind the disc and 72 curved flames, every 6th the longest; each is a bent strip of a quad and a tip, lit ones get a bright core.
+    //! Day: glow behind the disc and 72 curved flames, every 6th the longest; each is one bent polygon, lit ones get a bright core.
     private function drawFlames(dc as Graphics.Dc) as Void {
         disc(dc, 227, 227, 149, 0x180A06);
         disc(dc, 227, 227, 144, 0x331407);
@@ -209,12 +209,25 @@ class DawnwalkerTheme extends ThemeBase {
         }
     }
 
+    //! The flame spans a few degrees only, so one sine and cosine are enough: its points are a radius along the ray and an offset across it.
     private function drawFlame(dc as Graphics.Dc, a as Number, h as Float, bend as Float, len as Numeric, color as Number) as Void {
-        var m0 = pt(139 + len * 0.45, a - h * 0.55 + bend * 0.5);
-        var m1 = pt(139 + len * 0.45, a + h * 0.55 + bend * 0.5);
+        var rad = a * Math.PI / 180.0;
+        var sn = Math.sin(rad) * _scale;
+        var cs = Math.cos(rad) * _scale;
+        var x0 = _centerX + 136 * sn;
+        var y0 = _centerY - 136 * cs;
+        var t0 = 2.3736 * h;                       // 136 * PI / 180
+        var rm = 139 + len * 0.45;
+        var xm = _centerX + rm * sn;
+        var ym = _centerY - rm * cs;
+        var tm = rm * 0.0174533;
+        var ta = tm * (bend * 0.5 - h * 0.55);
+        var tb = tm * (bend * 0.5 + h * 0.55);
+        var rt = 141 + len;
+        var tt = rt * 0.0087266 * bend;
         dc.setColor(color, Graphics.COLOR_TRANSPARENT);
-        dc.fillPolygon([pt(136, a - h), m0, m1, pt(136, a + h)]);
-        dc.fillPolygon([m0, pt(141 + len, a + bend * 0.5), m1]);
+        dc.fillPolygon([[x0 - t0 * cs, y0 - t0 * sn], [xm + ta * cs, ym + ta * sn], [_centerX + rt * sn + tt * cs, _centerY - rt * cs + tt * sn],
+            [xm + tb * cs, ym + tb * sn], [x0 + t0 * cs, y0 + t0 * sn]]);
     }
 
     //! Night: a cold glow, slim needles with a star at every 6th place, and the moon as a crescent around the black disc.
@@ -232,7 +245,13 @@ class DawnwalkerTheme extends ThemeBase {
             } else {
                 var mid = (i % 3 == 0);
                 dc.setColor(lit ? (mid ? 0xDFE8FB : 0x93A9D8) : 0x232D45, Graphics.COLOR_TRANSPARENT);
-                dc.fillPolygon([pt(146, a - 0.8), pt(mid ? 166 : 157, a), pt(146, a + 0.8)]);
+                var rad = a * Math.PI / 180.0;
+                var sn = Math.sin(rad) * _scale;
+                var cs = Math.cos(rad) * _scale;
+                var x0 = _centerX + 146 * sn;
+                var y0 = _centerY - 146 * cs;
+                var tip = mid ? 166 : 157;
+                dc.fillPolygon([[x0 - 2.04 * cs, y0 - 2.04 * sn], [_centerX + tip * sn, _centerY - tip * cs], [x0 + 2.04 * cs, y0 + 2.04 * sn]]);
             }
         }
         disc(dc, 227, 227, 138, 0x8D9CBC);
@@ -301,15 +320,23 @@ class DawnwalkerTheme extends ThemeBase {
         var c1 = at(BAND_R, from + 180.0 - BAND_GAP);
         disc(dc, c0[0], c0[1], BAND_W / 2.0, (lit > 0) ? colors[0] : mixColor(colors[0], bg, dim));
         disc(dc, c1[0], c1[1], BAND_W / 2.0, (lit >= BAND_N) ? colors[0] : mixColor(colors[0], bg, dim));
-        for (var i = 0; i < BAND_N; i++) {
-            var edge = (i < BAND_N - 1 - i) ? i : BAND_N - 1 - i;
-            var x = edge * 4.0 / (BAND_N / 2 - 1);
+        // Both ends share their colours, so every colour is mixed once and drawn on both sides
+        dc.setPenWidth(px(BAND_W));
+        var r = BAND_R * _scale;
+        var top = 450.0 - from - BAND_GAP;   // Dc angle of the first slice; Dc arcs count from 3 o'clock, counter-clockwise
+        for (var i = 0; i < BAND_N / 2; i++) {
+            var x = i * 4.0 / (BAND_N / 2 - 1);
             var j = x.toNumber();
             if (j > 3) { j = 3; }
-            var color = mixColor(colors[j], colors[j + 1], x - j);
-            if (i >= lit) { color = mixColor(color, bg, dim); }
-            var a0 = from + BAND_GAP + i * w;
-            clockArc(dc, BAND_R, a0, a0 + w + 0.3, BAND_W, color);
+            var k = BAND_N - 1 - i;
+            var bright = mixColor(colors[j], colors[j + 1], x - j);
+            var dark = (k < lit) ? bright : mixColor(bright, bg, dim);
+            var g = top - i * w;
+            dc.setColor((i < lit) ? bright : dark, Graphics.COLOR_TRANSPARENT);
+            dc.drawArc(_centerX, _centerY, r, Graphics.ARC_COUNTER_CLOCKWISE, g - w - 0.3, g);
+            g = top - k * w;
+            dc.setColor(dark, Graphics.COLOR_TRANSPARENT);
+            dc.drawArc(_centerX, _centerY, r, Graphics.ARC_COUNTER_CLOCKWISE, g - w - 0.3, g);
         }
     }
 
