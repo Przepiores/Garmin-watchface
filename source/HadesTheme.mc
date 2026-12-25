@@ -9,25 +9,28 @@ import Toybox.WatchUi;
 
 //! Hades theme (the first game), "Zagreus": a huge hour on the left, the minutes in a gold obol on the right.
 //!  - the step meter is a laurel branch up the left edge: 15 stations with two leaves each, lit gold in turn (each station = 1/15 of the goal);
-//!  - the battery is Zagreus' HP bar on the right edge: red on a dark track in a gold frame, filled from the bottom;
-//!  - a red bead rides the obol on the current minute;
-//!  - the background is a flat, cel-shaded Underworld: stepped sky, two rock ridges, a Greek tower, a lava lake with veins and a few embers.
-//!    It lives in resources/json/hades_bg.json as ordered draw ops (rectangles, convex polygon pieces, polylines, dots).
+//!  - the battery is Zagreus' HP bar on the right edge: ten red segments on a dark track in a gold frame, filled from the bottom;
+//!  - a red gem rides around the obol on the current minute;
+//!  - the background is a flat, cel-shaded Underworld: stepped sky, two rock ridges, a Greek temple with a lit door, a lava lake and embers.
+//!    It lives in resources/json/hades_bg.json as ordered draw ops (rectangles, convex polygon pieces, polylines).
 //! Geometry is given in 454 px units and multiplied by _scale.
 class HadesTheme extends ThemeBase {
 
     // ── Palette ──────────────────────────────────────────────────────
     private const COLOR_RED       = 0xE0323F;
-    private const COLOR_RED_HI    = 0xFF6B73;
+    private const COLOR_RED_HI    = 0xFF8088;
     private const COLOR_RED_M     = 0x9E1B27;   // blood: the hour's shadow
     private const COLOR_RED_DD    = 0x230A0E;   // HP track
+    private const HOUR_DEPTH      = [0x4D0C14, 0x5E0F18, 0x75141F, 0x8A1824, 0x9E1B27];   // extruded side of the hour, back to front
     private const COLOR_GOLD      = 0xE8B551;
-    private const COLOR_GOLD_HEAD = 0xFFD982;   // the newest lit leaf
+    private const COLOR_GOLD_HI   = 0xFFE3A0;   // beads and shine of the obol
+    private const COLOR_GOLD_SH   = 0xB98527;   // shaded half of the leaves and of the obol
     private const COLOR_GOLD_M    = 0xB8862F;
     private const COLOR_GOLD_D    = 0x6B4E1C;
     private const COLOR_CREAM     = 0xF6EAD0;
     private const COLOR_INK       = 0x1E0E08;
-    private const COLOR_LEAF_OFF  = 0x3A1319;
+    private const COLOR_LEAF_OFF  = 0x4A1A20;
+    private const COLOR_LEAF_OFF_SH = 0x34110F;
     private const COLOR_AOD_HOUR  = 0x8A7C66;
     private const COLOR_AOD_RING  = 0x8A6A28;
     private const COLOR_AOD_MIN   = 0xA27C2C;
@@ -52,10 +55,11 @@ class HadesTheme extends ThemeBase {
     private const EM_SWISS        = 1.0;
 
     private var _fHour as Graphics.VectorFont or Null = null;   // Pridi, 156 em
-    private var _fMin  as Graphics.VectorFont or Null = null;   // Roboto Condensed Bold, 52 em
-    private var _fVal  as Graphics.VectorFont or Null = null;   // 30 em
-    private var _fLab  as Graphics.VectorFont or Null = null;   // 14 em
-    private var _fSm   as Graphics.VectorFont or Null = null;   // 16 em
+    private var _fMin  as Graphics.VectorFont or Null = null;   // Roboto Condensed Bold, 56 em
+    private var _fVal  as Graphics.VectorFont or Null = null;   // 30 em, upper fields
+    private var _fVal2 as Graphics.VectorFont or Null = null;   // 27 em, lower fields
+    private var _fLab  as Graphics.VectorFont or Null = null;   // 15 em
+    private var _fSm   as Graphics.VectorFont or Null = null;   // 17 em, bold
 
     private var _steps as Number = 0;
     private var _goal  as Number = 10000;
@@ -78,10 +82,11 @@ class HadesTheme extends ThemeBase {
     public function loadResources() as Void {
         refreshState();
         _fHour = makeFont(156, ["PridiRegularGarmin", "RobotoCondensedBold"], EM_PRIDI);
-        _fMin  = makeFont(52, ["RobotoCondensedBold", "Swiss721Bold"], EM_CONDENSED);
+        _fMin  = makeFont(56, ["RobotoCondensedBold", "Swiss721Bold"], EM_CONDENSED);
         _fVal  = makeFont(30, ["Swiss721Regular", "RobotoCondensedBold"], EM_SWISS);
-        _fLab  = makeFont(14, ["Swiss721Regular", "RobotoCondensedBold"], EM_SWISS);
-        _fSm   = makeFont(16, ["Swiss721Regular", "RobotoCondensedBold"], EM_SWISS);
+        _fLab  = makeFont(15, ["Swiss721Regular", "RobotoCondensedBold"], EM_SWISS);
+        _fVal2 = makeFont(27, ["Swiss721Regular", "RobotoCondensedBold"], EM_SWISS);
+        _fSm   = makeFont(17, ["Swiss721Bold", "Swiss721Regular", "RobotoCondensedBold"], EM_SWISS);
         ThemeBase.loadResources();
     }
 
@@ -90,6 +95,7 @@ class HadesTheme extends ThemeBase {
         _fHour = null;
         _fMin = null;
         _fVal = null;
+        _fVal2 = null;
         _fLab = null;
         _fSm = null;
         _lit = -1;
@@ -151,15 +157,15 @@ class HadesTheme extends ThemeBase {
     }
 
     //! Replays the ops of hades_bg.json: [type, colour, pen width, ...coordinates]; type 0 = rectangle (x, y, w, h), 1 = convex polygon,
-    //! 2 = polyline, 3 = dot (x, y, radius * 10). Shapes run past the screen edge on purpose; the display clips them.
+    //! 2 = polyline. Shapes run past the screen edge on purpose; the display clips them.
     private function drawBackdrop(dc as Graphics.Dc) as Void {
         var s = _scale;
         var data = WatchUi.loadResource(Rez.JsonData.HadesBg) as Dictionary;
         var ops = data["ops"] as Array;
         for (var i = 0; i < ops.size(); i++) {
-            var op = ops[i] as Array<Number>;
+            var op = ops[i] as Array<Numeric>;
             var type = op[0];
-            dc.setColor(op[1], Graphics.COLOR_TRANSPARENT);
+            dc.setColor(op[1] as Number, Graphics.COLOR_TRANSPARENT);
             if (type == 0) {
                 dc.fillRectangle(op[3] * s, op[4] * s, op[5] * s, op[6] * s);
             } else if (type == 1) {
@@ -168,104 +174,130 @@ class HadesTheme extends ThemeBase {
                     pts.add([op[j] * s, op[j + 1] * s]);
                 }
                 dc.fillPolygon(pts);
-            } else if (type == 2) {
+            } else {
                 dc.setPenWidth(px(op[2]));
                 for (var j = 3; j + 3 < op.size(); j += 2) {
                     dc.drawLine(op[j] * s, op[j + 1] * s, op[j + 2] * s, op[j + 3] * s);
                 }
-            } else {
-                dc.fillCircle(op[3] * s, op[4] * s, op[5] / 10.0 * s);
             }
         }
     }
 
-    //! Laurel branch: a track along the left edge and, at each station, an outer and an inner leaf; lit stations are gold.
+    //! Laurel branch: a track along the left edge and, at each station, an outer and an inner leaf with a light and a shaded half; every third
+    //! station has a berry. Lit stations are gold, the newest one is the brightest.
     private function drawLaurel(dc as Graphics.Dc) as Void {
         var s = _scale;
         var step = (LAUREL_A0 - LAUREL_A1) / (LAUREL_N - 1.0);
-        dc.setPenWidth(px(2));
+        dc.setPenWidth(px(2.4));
         dc.setColor(COLOR_GOLD_D, Graphics.COLOR_TRANSPARENT);
         dc.drawArc(_centerX, _centerY, LAUREL_R * s, Graphics.ARC_CLOCKWISE, 268, 112);
         if (_lit > 0) {
             dc.setColor(COLOR_GOLD_M, Graphics.COLOR_TRANSPARENT);
             dc.drawArc(_centerX, _centerY, LAUREL_R * s, Graphics.ARC_CLOCKWISE, 268, LAUREL_A0 - (_lit - 1) * step);
         }
-        var ca = 0.76604444;   // cos 40 degrees: the leaves leave the branch at 40 degrees
-        var sa = 0.64278761;
+        var ca = 0.78801075;   // cos 38 degrees: the leaves leave the branch at 38 degrees
+        var sa = 0.61566148;
         for (var k = 0; k < LAUREL_N; k++) {
             var ar = (LAUREL_A0 - k * step) * Math.PI / 180.0;
-            var x = _centerX + LAUREL_R * s * Math.cos(ar);
-            var y = _centerY - LAUREL_R * s * Math.sin(ar);
-            var tx = Math.sin(ar);
-            var ty = Math.cos(ar);
             var nx = Math.cos(ar);
             var ny = -Math.sin(ar);
-            var len = (29 - 9 * k / (LAUREL_N - 1.0)) * s;
-            var wid = (12 - 3 * k / (LAUREL_N - 1.0)) * s;
-            var color = COLOR_LEAF_OFF;
-            if (k < _lit) { color = (k == _lit - 1) ? COLOR_GOLD_HEAD : COLOR_GOLD; }
-            dc.setColor(color, Graphics.COLOR_TRANSPARENT);
-            leaf(dc, x, y, tx * ca + nx * sa, ty * ca + ny * sa, len, wid);
-            leaf(dc, x, y, tx * ca - nx * sa, ty * ca - ny * sa, len, wid);
+            var x = _centerX + LAUREL_R * s * nx;
+            var y = _centerY + LAUREL_R * s * ny;
+            var tx = -ny;
+            var ty = nx;
+            var len = (31 - 9 * k / (LAUREL_N - 1.0)) * s;
+            var wid = (14 - 3 * k / (LAUREL_N - 1.0)) * s;
+            var on = (k < _lit);
+            var light = COLOR_LEAF_OFF;
+            var shade = COLOR_LEAF_OFF_SH;
+            if (on) {
+                light = (k == _lit - 1) ? 0xFFF0BD : 0xFFD57A;
+                shade = (k == _lit - 1) ? 0xFFD982 : COLOR_GOLD_SH;
+            }
+            leaf(dc, x, y, tx * ca + nx * sa, ty * ca + ny * sa, len, wid, light, shade);
+            leaf(dc, x, y, tx * ca - nx * sa, ty * ca - ny * sa, len, wid, shade, light);
+            if (k % 3 == 1) {
+                // 186 units from the centre, 5 degrees further along the branch
+                dc.setColor(on ? COLOR_RED : COLOR_LEAF_OFF_SH, Graphics.COLOR_TRANSPARENT);
+                dc.fillCircle(_centerX + 186 * s * (nx * 0.9961947 + tx * 0.0871557), _centerY + 186 * s * (ny * 0.9961947 + ty * 0.0871557), 3 * s);
+            }
         }
     }
 
-    //! Kite-shaped leaf from (x, y) along the unit vector (dx, dy): length len, width wid.
-    private function leaf(dc as Graphics.Dc, x as Float, y as Float, dx as Float, dy as Float, len as Float, wid as Float) as Void {
+    //! Kite-shaped leaf from (x, y) along the unit vector (dx, dy): length len, width wid, one colour on each side of the midrib.
+    private function leaf(dc as Graphics.Dc, x as Float, y as Float, dx as Float, dy as Float, len as Float, wid as Float,
+            left as Number, right as Number) as Void {
         var qx = -dy * wid / 2;
         var qy = dx * wid / 2;
         var mx = x + dx * 0.42 * len;
         var my = y + dy * 0.42 * len;
-        dc.fillPolygon([[x, y], [mx + qx, my + qy], [x + dx * len, y + dy * len], [mx - qx, my - qy]]);
+        var ex = x + dx * len;
+        var ey = y + dy * len;
+        dc.setColor(left, Graphics.COLOR_TRANSPARENT);
+        dc.fillPolygon([[x, y], [mx - qx, my - qy], [ex, ey]]);
+        dc.setColor(right, Graphics.COLOR_TRANSPARENT);
+        dc.fillPolygon([[x, y], [mx + qx, my + qy], [ex, ey]]);
     }
 
-    //! HP bar frame on the right edge: dark track, two thin gold rails and a gold rhombus at each end. The red fill is dynamic.
+    //! HP bar frame on the right edge: dark track, two thin gold rails and a gem at each end. The red fill is dynamic.
     private function drawHpFrame(dc as Graphics.Dc) as Void {
         var s = _scale;
-        dc.setPenWidth(px(11));
+        dc.setPenWidth(px(13));
         dc.setColor(COLOR_RED_DD, Graphics.COLOR_TRANSPARENT);
         dc.drawArc(_centerX, _centerY, HP_R * s, Graphics.ARC_COUNTER_CLOCKWISE, HP_FROM, HP_TO);
-        dc.setPenWidth(1);
+        dc.setPenWidth(px(1.8));
         dc.setColor(COLOR_GOLD_M, Graphics.COLOR_TRANSPARENT);
-        dc.drawArc(_centerX, _centerY, (HP_R + 6.8) * s, Graphics.ARC_COUNTER_CLOCKWISE, HP_FROM - 1, HP_TO + 1);
-        dc.drawArc(_centerX, _centerY, (HP_R - 6.8) * s, Graphics.ARC_COUNTER_CLOCKWISE, HP_FROM - 1, HP_TO + 1);
-        dc.setColor(COLOR_GOLD, Graphics.COLOR_TRANSPARENT);
-        rhomb(dc, -49);
-        rhomb(dc, 49);
+        dc.drawArc(_centerX, _centerY, (HP_R + 8.4) * s, Graphics.ARC_COUNTER_CLOCKWISE, HP_FROM - 1.5, HP_TO + 1.5);
+        dc.drawArc(_centerX, _centerY, (HP_R - 8.4) * s, Graphics.ARC_COUNTER_CLOCKWISE, HP_FROM - 1.5, HP_TO + 1.5);
+        for (var i = 0; i < 2; i++) {
+            var a = ((i == 0) ? -49 : 49) * Math.PI / 180.0;
+            var x = _centerX + HP_R * s * Math.cos(a);
+            var y = _centerY - HP_R * s * Math.sin(a);
+            dc.setColor(COLOR_GOLD, Graphics.COLOR_TRANSPARENT);
+            gem(dc, x, y, Math.cos(a), -Math.sin(a), 10, 6);
+            dc.setColor(COLOR_RED_M, Graphics.COLOR_TRANSPARENT);
+            gem(dc, x, y, Math.cos(a), -Math.sin(a), 5, 3);
+        }
     }
 
-    //! Rhombus 14 x 9 on the HP track at watch angle `deg`, long axis along the angle.
-    private function rhomb(dc as Graphics.Dc, deg as Number) as Void {
-        var s = _scale;
-        var a = deg * Math.PI / 180.0;
-        var x = _centerX + HP_R * s * Math.cos(a);
-        var y = _centerY - HP_R * s * Math.sin(a);
-        var ux = Math.cos(a) * 7 * s;
-        var uy = -Math.sin(a) * 7 * s;
-        var vx = -uy * 4.5 / 7;
-        var vy = ux * 4.5 / 7;
+    //! Rhombus around the device point (x, y): half axes l along the unit vector (dx, dy) and w across it, in 454 px units.
+    private function gem(dc as Graphics.Dc, x as Numeric, y as Numeric, dx as Float, dy as Float, l as Numeric, w as Numeric) as Void {
+        var ux = dx * l * _scale;
+        var uy = dy * l * _scale;
+        var vx = -dy * w * _scale;
+        var vy = dx * w * _scale;
         dc.fillPolygon([[x + ux, y + uy], [x + vx, y + vy], [x - ux, y - uy], [x - vx, y - vy]]);
     }
 
-    //! The gold obol that holds the minutes: rim, face, inner ring and 12 hour dots around it.
+    //! The gold obol that holds the minutes: rim with 28 beads, face with a shine and a shadow, and hour dots around it (none under the field below).
     private function drawObol(dc as Graphics.Dc) as Void {
         var s = _scale;
         var cx = OBOL_X * s;
         var cy = OBOL_Y * s;
+        dc.setColor(COLOR_GOLD_D, Graphics.COLOR_TRANSPARENT);
+        dc.fillCircle(cx, cy, 55 * s);
         dc.setColor(COLOR_GOLD_M, Graphics.COLOR_TRANSPARENT);
-        dc.fillCircle(cx, cy, 52 * s);
+        dc.fillCircle(cx, cy, 53 * s);
+        dc.setColor(COLOR_GOLD_HI, Graphics.COLOR_TRANSPARENT);
+        for (var i = 0; i < 28; i++) {
+            var a = i * Math.PI / 14;
+            dc.fillCircle(cx + 49.4 * s * Math.sin(a), cy - 49.4 * s * Math.cos(a), 2.3 * s);
+        }
+        dc.setColor(COLOR_GOLD_D, Graphics.COLOR_TRANSPARENT);
+        dc.fillCircle(cx, cy, 46.3 * s);
         dc.setColor(COLOR_GOLD, Graphics.COLOR_TRANSPARENT);
-        dc.fillCircle(cx, cy, 47 * s);
-        dc.setPenWidth(px(1.5));
-        dc.setColor(COLOR_GOLD_D, Graphics.COLOR_TRANSPARENT);
-        dc.drawCircle(cx, cy, 47 * s);
-        dc.setPenWidth(1);
-        dc.setColor(COLOR_GOLD_M, Graphics.COLOR_TRANSPARENT);
-        dc.drawCircle(cx, cy, 40 * s);
-        dc.setColor(COLOR_GOLD_D, Graphics.COLOR_TRANSPARENT);
+        dc.fillCircle(cx, cy, 44.7 * s);
+        dc.setPenWidth(px(3));
+        dc.setColor(COLOR_GOLD_HI, Graphics.COLOR_TRANSPARENT);
+        dc.drawArc(cx, cy, 41.5 * s, Graphics.ARC_COUNTER_CLOCKWISE, 45, 165);
+        dc.setColor(COLOR_GOLD_SH, Graphics.COLOR_TRANSPARENT);
+        dc.drawArc(cx, cy, 41.5 * s, Graphics.ARC_COUNTER_CLOCKWISE, 225, 345);
         for (var i = 0; i < 12; i++) {
-            var a = (90 - 30 * i) * Math.PI / 180.0;
-            dc.fillCircle(cx + 62 * s * Math.cos(a), cy - 62 * s * Math.sin(a), 1.8 * s);
+            if (i == 6) { continue; }
+            var a = i * Math.PI / 6;
+            var major = (i % 3 == 0);
+            dc.setColor(major ? COLOR_GOLD_M : COLOR_GOLD_D, Graphics.COLOR_TRANSPARENT);
+            dc.fillCircle(cx + 64 * s * Math.sin(a), cy - 64 * s * Math.cos(a), (major ? 2.6 : 1.6) * s);
         }
     }
 
@@ -279,39 +311,45 @@ class HadesTheme extends ThemeBase {
     //  DYNAMIC LAYER - time, fields, HP fill
     // ================================================================
 
-    //! Hour on the left with a blood shadow; minutes in the obol; a red bead on the obol at the current minute.
+    //! Hour on the left, extruded in blood red; minutes in the obol; a red gem beside the obol at the current minute.
     public function drawTime(dc as Graphics.Dc) as Void {
         var time = System.getClockTime();
         var s = _scale;
         var hourStr = time.hour.format("%02d");
         var minStr = time.min.format("%02d");
         var font = pick(_fHour, Graphics.FONT_NUMBER_HOT);
-        dc.setColor(COLOR_RED_M, Graphics.COLOR_TRANSPARENT);
-        drawBaselineText(dc, (HOUR_X + 4) * s, (HOUR_BASELINE + 4) * s, font, hourStr, Graphics.TEXT_JUSTIFY_CENTER, 0);
+        for (var i = 0; i < 5; i++) {
+            dc.setColor(HOUR_DEPTH[i], Graphics.COLOR_TRANSPARENT);
+            drawBaselineText(dc, (HOUR_X + 5 - i) * s, (HOUR_BASELINE + 5 - i) * s, font, hourStr, Graphics.TEXT_JUSTIFY_CENTER, 0);
+        }
         dc.setColor(COLOR_CREAM, Graphics.COLOR_TRANSPARENT);
         drawBaselineText(dc, HOUR_X * s, HOUR_BASELINE * s, font, hourStr, Graphics.TEXT_JUSTIFY_CENTER, 0);
 
         dc.setColor(COLOR_INK, Graphics.COLOR_TRANSPARENT);
-        drawBaselineText(dc, OBOL_X * s, (OBOL_Y + 17) * s, pick(_fMin, Graphics.FONT_NUMBER_MEDIUM), minStr, Graphics.TEXT_JUSTIFY_CENTER, 0);
+        drawBaselineText(dc, OBOL_X * s, (OBOL_Y + 19) * s, pick(_fMin, Graphics.FONT_NUMBER_MEDIUM), minStr, Graphics.TEXT_JUSTIFY_CENTER, 0);
 
-        var a = (90 - 6 * time.min) * Math.PI / 180.0;
-        var bx = (OBOL_X + 62 * Math.cos(a)) * s;
-        var by = (OBOL_Y - 62 * Math.sin(a)) * s;
+        var a = 6 * time.min * Math.PI / 180.0;
+        var dx = Math.sin(a);
+        var dy = -Math.cos(a);
+        var bx = (OBOL_X + 64 * dx) * s;
+        var by = (OBOL_Y + 64 * dy) * s;
         dc.setColor(COLOR_GOLD, Graphics.COLOR_TRANSPARENT);
-        dc.fillCircle(bx, by, 8 * s);
+        gem(dc, bx, by, dx, dy, 11, 8);
         dc.setColor(COLOR_RED, Graphics.COLOR_TRANSPARENT);
-        dc.fillCircle(bx, by, 6.5 * s);
+        gem(dc, bx, by, dx, dy, 8, 5.6);
+        dc.setColor(COLOR_RED_HI, Graphics.COLOR_TRANSPARENT);
+        dc.fillPolygon([[bx, by], [bx + 8 * dx * s, by + 8 * dy * s], [bx + 5.6 * dy * s, by - 5.6 * dx * s]]);
     }
 
     //! The four fields: temperature and altitude on top, steps and date below.
     public function drawDataFields(dc as Graphics.Dc) as Void {
-        drawField(dc, _fieldTopLeft, 124, 104);
-        drawField(dc, _fieldTopRight, 318, 104);
-        drawField(dc, _fieldBottomLeft, 140, 338);
-        drawField(dc, _fieldBottomRight, 298, 342);
+        drawField(dc, _fieldTopLeft, 126, 102);
+        drawField(dc, _fieldTopRight, 318, 102);
+        drawField(dc, _fieldBottomLeft, 145, 334);
+        drawField(dc, _fieldBottomRight, 298, 334);
     }
 
-    //! Icon and label side by side, centred on x at baseline y, with the value (and a small unit) below.
+    //! Icon and label side by side, centred on x at baseline y, with the value below; the lower fields are a little smaller to clear the temple.
     private function drawField(dc as Graphics.Dc, type as Number, x as Number, y as Number) as Void {
         if (type == FIELD_OFF) { return; }
         var data = getFieldDataStr(type);
@@ -320,57 +358,44 @@ class HadesTheme extends ThemeBase {
         var label = data[0] as String;
         if (type == FIELD_DATE) {
             label = Gregorian.info(Time.now(), Time.FORMAT_MEDIUM).day_of_week.toUpper();
+        } else if (type == FIELD_ALTITUDE) {
+            label += " M";
         }
-        var unit = (type == FIELD_ALTITUDE) ? " m" : "";
 
         var s = _scale;
-        var x0 = x - (21 + label.length() * 9.4) / 2;
-        drawIcon(dc, type, x0 + 8, y - 4);
-        dc.setColor(COLOR_GOLD_M, Graphics.COLOR_TRANSPARENT);
-        drawBaselineText(dc, (x0 + 21) * s, y * s, pick(_fLab, Graphics.FONT_XTINY), label, Graphics.TEXT_JUSTIFY_LEFT, 1);
-
-        var valueFont = pick(_fVal, Graphics.FONT_XTINY);
-        var unitFont = pick(_fSm, Graphics.FONT_XTINY);
-        var wv = dc.getTextWidthInPixels(value, valueFont);
-        var wu = (unit.length() > 0) ? dc.getTextWidthInPixels(unit, unitFont) : 0;
-        var start = x * s - (wv + wu) / 2;
+        var x0 = x - (22 + label.length() * 10.6) / 2;
+        if (x > 227 && y > 227) { x0 -= 8; }   // makes way for the gem of the 30th minute
+        drawIcon(dc, type, x0 + 8, y - 5);
+        dc.setColor(COLOR_GOLD, Graphics.COLOR_TRANSPARENT);
+        drawBaselineText(dc, (x0 + 22) * s, y * s, pick(_fLab, Graphics.FONT_XTINY), label, Graphics.TEXT_JUSTIFY_LEFT, 1);
         dc.setColor(COLOR_CREAM, Graphics.COLOR_TRANSPARENT);
-        drawBaselineText(dc, start, (y + 30) * s, valueFont, value, Graphics.TEXT_JUSTIFY_LEFT, 0);
-        if (wu > 0) {
-            dc.setColor(COLOR_GOLD_M, Graphics.COLOR_TRANSPARENT);
-            drawBaselineText(dc, start + wv, (y + 30) * s, unitFont, unit, Graphics.TEXT_JUSTIFY_LEFT, 0);
-        }
+        drawBaselineText(dc, x * s, (y + 28) * s, pick((y < 227) ? _fVal : _fVal2, Graphics.FONT_XTINY), value, Graphics.TEXT_JUSTIFY_CENTER, 0);
     }
 
     //! A 14 px icon centred on (x, y) in 454 px units: thermometer, mountains, footprints or calendar; any other field gets a dot.
     private function drawIcon(dc as Graphics.Dc, type as Number, x as Numeric, y as Numeric) as Void {
         var s = _scale;
-        dc.setColor(COLOR_GOLD_M, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(COLOR_GOLD, Graphics.COLOR_TRANSPARENT);
         if (type == FIELD_WEATHER) {
-            dc.setPenWidth(px(3));
-            dc.drawLine(x * s, (y - 6) * s, x * s, (y + 1) * s);
-            dc.fillCircle(x * s, (y + 4) * s, 3.4 * s);
+            dc.setPenWidth(px(3.4));
+            dc.drawLine(x * s, (y - 7) * s, x * s, (y + 1) * s);
+            dc.fillCircle(x * s, (y + 4) * s, 3.8 * s);
         } else if (type == FIELD_ALTITUDE) {
-            dc.setPenWidth(px(1.6));
-            dc.drawLine((x - 8) * s, (y + 5) * s, (x - 2) * s, (y - 5) * s);
-            dc.drawLine((x - 2) * s, (y - 5) * s, (x + 1) * s, y * s);
-            dc.drawLine((x + 1) * s, y * s, (x + 4) * s, (y - 3) * s);
-            dc.drawLine((x + 4) * s, (y - 3) * s, (x + 9) * s, (y + 5) * s);
+            dc.fillPolygon([[(x - 9) * s, (y + 6) * s], [(x - 2) * s, (y - 6) * s], [(x + 4) * s, (y + 6) * s]]);
+            dc.fillPolygon([[(x - 1) * s, (y + 6) * s], [(x + 4.5) * s, (y - 3) * s], [(x + 10) * s, (y + 6) * s]]);
         } else if (type == FIELD_STEPS) {
-            dc.fillCircle((x - 3) * s, (y - 2) * s, 2.6 * s);
-            dc.fillCircle((x + 3.5) * s, (y + 3) * s, 2.6 * s);
+            dc.fillEllipse((x - 3.4) * s, (y - 2) * s, 2.6 * s, 4 * s);
+            dc.fillEllipse((x + 3.6) * s, (y + 2) * s, 2.6 * s, 4 * s);
         } else if (type == FIELD_DATE) {
-            dc.setPenWidth(px(1.6));
+            dc.setPenWidth(px(1.8));
             dc.drawRectangle((x - 6) * s, (y - 5) * s, 12 * s, 11 * s);
-            dc.drawLine((x - 6) * s, (y - 1) * s, (x + 6) * s, (y - 1) * s);
-            dc.drawLine((x - 3) * s, (y - 7) * s, (x - 3) * s, (y - 4) * s);
-            dc.drawLine((x + 3) * s, (y - 7) * s, (x + 3) * s, (y - 4) * s);
+            dc.fillRectangle((x - 6) * s, (y - 5) * s, 12 * s, 4 * s);
         } else {
             dc.fillCircle(x * s, y * s, 2.4 * s);
         }
     }
 
-    //! The battery as Zagreus' HP: the red fill of the bar (from the bottom) and "HP 78%".
+    //! The battery as Zagreus' HP: the red fill of the bar (from the bottom, shaded, cut into ten segments) and "HP 78%".
     public function drawBatteryRow(dc as Graphics.Dc) as Void {
         var bat = 0;
         var stats = System.getSystemStats();
@@ -384,12 +409,22 @@ class HadesTheme extends ThemeBase {
             dc.setPenWidth(px(11));
             dc.setColor(COLOR_RED, Graphics.COLOR_TRANSPARENT);
             dc.drawArc(_centerX, _centerY, HP_R * s, Graphics.ARC_COUNTER_CLOCKWISE, HP_FROM, end);
-            dc.setPenWidth(1);
+            dc.setPenWidth(px(2.4));
             dc.setColor(COLOR_RED_HI, Graphics.COLOR_TRANSPARENT);
-            dc.drawArc(_centerX, _centerY, (HP_R + 3) * s, Graphics.ARC_COUNTER_CLOCKWISE, HP_FROM, end);
+            dc.drawArc(_centerX, _centerY, (HP_R + 3.2) * s, Graphics.ARC_COUNTER_CLOCKWISE, HP_FROM, end);
+            dc.setColor(COLOR_RED_M, Graphics.COLOR_TRANSPARENT);
+            dc.drawArc(_centerX, _centerY, (HP_R - 4) * s, Graphics.ARC_COUNTER_CLOCKWISE, HP_FROM, end);
+            dc.setPenWidth(px(2.4));
+            dc.setColor(COLOR_RED_DD, Graphics.COLOR_TRANSPARENT);
+            for (var i = 1; i < 10; i++) {
+                var a = (-46 + 9.2 * i) * Math.PI / 180.0;
+                var ux = Math.cos(a) * s;
+                var uy = -Math.sin(a) * s;
+                dc.drawLine(_centerX + 197 * ux, _centerY + 197 * uy, _centerX + 211 * ux, _centerY + 211 * uy);
+            }
         }
         dc.setColor(COLOR_GOLD, Graphics.COLOR_TRANSPARENT);
-        drawBaselineText(dc, 396 * s, 186 * s, pick(_fSm, Graphics.FONT_XTINY), "HP " + bat.toString() + "%", Graphics.TEXT_JUSTIFY_RIGHT, 1);
+        drawBaselineText(dc, 388 * s, 184 * s, pick(_fSm, Graphics.FONT_XTINY), "HP " + bat.toString() + "%", Graphics.TEXT_JUSTIFY_RIGHT, 1);
     }
 
     // ================================================================

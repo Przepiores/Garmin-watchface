@@ -8,11 +8,11 @@ import Toybox.Time.Gregorian;
 import Toybox.WatchUi;
 
 //! Assassin's Creed theme, "Animus": a hexagonal bezel, a stacked time, a DNA strand and a column of data.
-//!  - the bezel is 36 hexagonal cells; the step meter lights them from the top, clockwise (each cell = 1/36 of the goal), the next one is red;
-//!  - a red dot rides the bezel on the current minute and a cyan one on the hour position;
+//!  - the bezel is 36 cut-glass hexagons; the step meter lights them from the top, clockwise (each cell = 1/36 of the goal), the next one is red;
+//!  - a red dot rides the hairline inside the bezel on the current minute and a cyan one on the hour position, shards of the simulation float nearby;
 //!  - inside is a honeycomb pattern, the Brotherhood insignia on top, the time stacked on the left (hours white, minutes cyan),
-//!    a vertical DNA strand that lights from the bottom with the steps, and the four data fields as a column on the right;
-//!  - the battery is the ANIMUS bar under the column.
+//!    a vertical DNA double helix that lights from the bottom with the steps, and the four data fields as a column on the right;
+//!  - the battery is the ANIMUS row of ten small hexagons at the bottom.
 //! Geometry is given in 454 px units and multiplied by _scale.
 class AssassinTheme extends ThemeBase {
 
@@ -21,44 +21,53 @@ class AssassinTheme extends ThemeBase {
     private const COLOR_CYAN       = 0x7FD0FF;
     private const COLOR_RED        = 0xC21F38;
     private const COLOR_RED_HI     = 0xFF4D66;
-    private const COLOR_RED_OFF    = 0x1A0F14;
+    private const COLOR_RED_OFF    = 0x2A121A;
     private const COLOR_MUTED      = 0x5E7F96;
-    private const COLOR_HEX_OFF    = 0x04070A;   // bezel cells not yet reached: face and edge
-    private const COLOR_HEX_EDGE   = 0x1C3345;
-    private const COLOR_CELL_IN    = 0x112433;   // honeycomb lines, quiet in the middle and brighter toward the rim
-    private const COLOR_CELL_MID   = 0x183247;
-    private const COLOR_CELL_OUT   = 0x1E3D55;
-    private const COLOR_CELL_LIT   = 0x0A2231;   // a few cells are filled
-    private const COLOR_CELL_RED   = 0x2C0B14;
-    private const COLOR_DNA_OFF    = 0x2A4A60;
-    private const COLOR_RUNG_OFF   = 0x1E3A4F;
+    // Bezel cells from the edge to the core: lit, next, not yet reached
+    private const COLOR_HEX_LIT    = [0x7FD0FF, 0x0F3850, 0xBFE8FF];   // every third core is COLOR_WHITE
+    private const COLOR_HEX_NEXT   = [0xFF4D66, 0xC21F38, 0xFFD5DB];
+    private const COLOR_HEX_NEXT_GLOW = 0x5A1020;
+    private const COLOR_HEX_OFF    = [0x2C5169, 0x050A0F, 0x0E202C];
+    private const COLOR_CELL_IN    = 0x12293A;   // honeycomb lines, quiet in the middle and brighter toward the rim, where the cells are filled
+    private const COLOR_CELL_OUT   = 0x23455D;
+    private const COLOR_CELL_FACE  = 0x050D14;
+    private const COLOR_HAIR       = 0x2A4F68;
+    private const COLOR_ROW_LINE   = 0x1E3D55;
+    // DNA: front and back strand, rungs of the cyan and of the red half; lit and not
+    private const COLOR_DNA_FRONT_OFF = 0x3A667F;
+    private const COLOR_DNA_BACK_ON   = 0x3F89AD;
+    private const COLOR_DNA_BACK_OFF  = 0x1A3547;
     private const COLOR_RUNG_ON    = 0x5AA6CC;
+    private const COLOR_RUNG_OFF   = 0x1E3A4F;
+    private const COLOR_RUNG2_OFF  = 0x33202B;
     private const COLOR_NODE_GLOW  = 0x1B4A66;
-    private const COLOR_DOT_RING   = 0x04070A;
+    private const COLOR_DOT_RING   = 0x000000;
     private const COLOR_AOD_RING   = 0x1C3345;
     private const COLOR_AOD_TIME   = 0x6B8CA3;
 
     // ── Layout, 454 px units ─────────────────────────────────────────
     private const BEZEL_R         = 207;   // centres of the 36 bezel cells
-    private const HEX_R           = 16;    // bezel cell circumradius, a vertex points along the radius
-    private const HAIR_R          = 186;   // hairline closing the honeycomb
-    private const HONEY_R         = 30;    // honeycomb cell circumradius; only whole cells inside HONEY_FIT are drawn
-    private const HONEY_FIT       = 184;
+    private const HEX_R           = 16.6;  // bezel cell circumradius, a vertex points along the radius
+    private const HAIR_R          = 187;   // hairline closing the honeycomb, with the hour and minute dots
+    private const HONEY_R         = 30;    // honeycomb cell circumradius; cells centred between HONEY_MIN and HONEY_MAX are drawn
+    private const HONEY_MIN       = 74;
+    private const HONEY_MAX       = 156;
+    private const HONEY_OUT       = 128;   // from here on the cells are filled and brighter
     private const LOGO_Y          = 84;    // centre of the insignia
-    private const LOGO_H_PX       = 46;    // insignia height
-    private const TIME_X          = 92;    // left edge of the stacked time
-    private const HOUR_BASELINE   = 212;
-    private const MIN_BASELINE    = 320;
-    private const DNA_X           = 240;
-    private const DNA_Y0          = 130;
-    private const DNA_Y1          = 320;
-    private const DNA_AMP         = 8;
-    private const DNA_PERIOD      = 44;
-    private const COL_X           = 266;   // left edge of the data column
+    private const LOGO_H_PX       = 54;    // insignia height
+    private const TIME_X          = 158;   // centre of the stacked time
+    private const HOUR_BASELINE   = 214;
+    private const MIN_BASELINE    = 324;
+    private const DNA_X           = 243;
+    private const DNA_Y0          = 128;
+    private const DNA_Y1          = 328;
+    private const DNA_AMP         = 11;
+    private const DNA_PERIOD      = 50;
+    private const DNA_SEGS        = 40;    // segments of 5 px in one strand
+    private const COL_X           = 268;   // left edge of the data column
     private const ROW_LABEL_Y     = [138, 188, 238, 288];   // label baselines; the value baseline is 27 below
-    private const BAT_BASELINE    = 344;
-    private const BAT_BAR_Y       = 351;
-    private const BAT_BAR_W       = 84;
+    private const BAT_BASELINE    = 356;
+    private const BAT_CELLS_Y     = 370;
     private const AOD_SCALE       = 0.9;   // smaller in AOD so the burn-in shift never pushes the ring off screen
     private const FONT_EM_TO_SIZE = 1.0;   // Swiss721 (the face that resolves here): vector font size equals the em, measured on the simulator
 
@@ -67,10 +76,10 @@ class AssassinTheme extends ThemeBase {
     private const LOGO_W = 348;
     private const LOGO_H = 408;
 
-    private var _fTime as Graphics.VectorFont or Null = null;   // 120 em
+    private var _fTime as Graphics.VectorFont or Null = null;   // 122 em
     private var _fAod  as Graphics.VectorFont or Null = null;   // 88 em
-    private var _fVal  as Graphics.VectorFont or Null = null;   // 26 em
-    private var _fLab  as Graphics.VectorFont or Null = null;   // 10 em
+    private var _fVal  as Graphics.VectorFont or Null = null;   // 28 em
+    private var _fLab  as Graphics.VectorFont or Null = null;   // 14 em, bold
 
     private var _steps as Number = 0;
     private var _goal  as Number = 10000;
@@ -92,10 +101,10 @@ class AssassinTheme extends ThemeBase {
 
     public function loadResources() as Void {
         refreshState();
-        _fTime = makeFont(120, true);
-        _fAod  = makeFont(88, true);
-        _fVal  = makeFont(28, false);
-        _fLab  = makeFont(14, false);
+        _fTime = makeFont(122, 0);
+        _fAod  = makeFont(88, 0);
+        _fVal  = makeFont(28, 1);
+        _fLab  = makeFont(14, 2);
         ThemeBase.loadResources();
     }
 
@@ -108,12 +117,15 @@ class AssassinTheme extends ThemeBase {
         _lit = -1;
     }
 
-    //! px is the em size; `light` asks for the light cut first (used by the time), the first face that exists wins.
-    private function makeFont(px as Number, light as Boolean) as Graphics.VectorFont or Null {
+    //! px is the em size; cut 0 asks for the light cut first (the time), 1 for the regular and 2 for the bold one. The first face that exists wins.
+    private function makeFont(px as Number, cut as Number) as Graphics.VectorFont or Null {
         if (Graphics has :getVectorFont) {
+            var faces = ["Swiss721Regular", "RobotoRegular"];
+            if (cut == 0) { faces = ["Swiss721Light", "Swiss721Regular", "RobotoRegular"]; }
+            if (cut == 2) { faces = ["Swiss721Bold", "Swiss721Regular", "RobotoRegular"]; }
             try {
                 return Graphics.getVectorFont({
-                    :face => light ? ["Swiss721Light", "Swiss721Regular", "RobotoRegular"] : ["Swiss721Regular", "RobotoRegular"],
+                    :face => faces,
                     :size => (px * FONT_EM_TO_SIZE * _scale + 0.5).toNumber()
                 });
             } catch (e) {}
@@ -175,127 +187,151 @@ class AssassinTheme extends ThemeBase {
         return pts;
     }
 
-    //! Honeycomb of pointy-top cells, one cell on the centre. Lines get brighter toward the rim; a few cells are filled (picked by a fixed pattern).
+    //! Honeycomb ring of pointy-top cells around the time, one cell of the grid on the centre; the outer cells are filled and have brighter lines.
     private function drawHoneycomb(dc as Graphics.Dc) as Void {
         var s = _scale;
         var w = 1.7320508 * HONEY_R * s;
         var rowH = 1.5 * HONEY_R * s;
-        var fit = (HONEY_FIT - HONEY_R) * s;
-        dc.setPenWidth(1);
-        for (var row = -4; row <= 4; row++) {
-            for (var col = -4; col <= 4; col++) {
-                var cx = _centerX + (col + (((row & 1) == 0) ? 0.0 : 0.5)) * w;
-                var cy = _centerY + row * rowH;
-                var dx = cx - _centerX;
-                var dy = cy - _centerY;
-                var d = Math.sqrt(dx * dx + dy * dy);
-                if (d > fit) { continue; }
-                var pts = hexPts(cx, cy, HONEY_R * s, 90);
-
-                var fillKind = ((row + 7) * 31 + (col + 7) * 17) % 11;
-                if (d > 110 * s && fillKind == 0) {
-                    dc.setColor(COLOR_CELL_LIT, Graphics.COLOR_TRANSPARENT);
-                    dc.fillPolygon(hexPts(cx, cy, (HONEY_R - 1) * s, 90));
-                } else if (d > 140 * s && fillKind == 5) {
-                    dc.setColor(COLOR_CELL_RED, Graphics.COLOR_TRANSPARENT);
-                    dc.fillPolygon(hexPts(cx, cy, (HONEY_R - 1) * s, 90));
-                }
-
-                dc.setColor((d < 70 * s) ? COLOR_CELL_IN : ((d < 120 * s) ? COLOR_CELL_MID : COLOR_CELL_OUT), Graphics.COLOR_TRANSPARENT);
-                // Each side is shared with a neighbour: sides 3, 4, 5 are always drawn, sides 0, 1, 2 only when the upper-left, left or lower-left cell is missing.
-                for (var i = 0; i < 6; i++) {
-                    if (i < 3) {
-                        var nx = (i == 1) ? cx - w : cx - w / 2;
-                        var ny = (i == 0) ? cy - rowH : ((i == 1) ? cy : cy + rowH);
-                        if (isCell(nx, ny, fit)) { continue; }
+        // Two passes: the brighter lines of the outer cells go over the quiet ones
+        for (var pass = 0; pass < 2; pass++) {
+            dc.setPenWidth(1);
+            for (var row = -4; row <= 4; row++) {
+                for (var col = -4; col <= 4; col++) {
+                    var cx = _centerX + (col + (((row & 1) == 0) ? 0.0 : 0.5)) * w;
+                    var cy = _centerY + row * rowH;
+                    var ring = cellRing(cx, cy);
+                    if (ring != pass) { continue; }
+                    var pts = hexPts(cx, cy, HONEY_R * s, 90);
+                    if (pass == 1) {
+                        dc.setColor(COLOR_CELL_FACE, Graphics.COLOR_TRANSPARENT);
+                        dc.fillPolygon(pts);
                     }
-                    var p = pts[i] as Array;
-                    var q = pts[(i + 1) % 6] as Array;
-                    dc.drawLine(p[0], p[1], q[0], q[1]);
+                    dc.setColor((pass == 0) ? COLOR_CELL_IN : COLOR_CELL_OUT, Graphics.COLOR_TRANSPARENT);
+                    for (var i = 0; i < 6; i++) {
+                        // A side shared with a cell of the same ring is drawn once, by the cell on the left or above
+                        if (i < 3) {
+                            var nx = (i == 1) ? cx - w : cx - w / 2;
+                            var ny = (i == 0) ? cy - rowH : ((i == 1) ? cy : cy + rowH);
+                            if (pass == 0 && cellRing(nx, ny) == pass) { continue; }
+                        }
+                        var p = pts[i] as Array;
+                        var q = pts[(i + 1) % 6] as Array;
+                        dc.drawLine(p[0], p[1], q[0], q[1]);
+                    }
                 }
             }
         }
-        dc.setColor(COLOR_CELL_OUT, Graphics.COLOR_TRANSPARENT);
+        dc.setPenWidth(px(1.4));
+        dc.setColor(COLOR_HAIR, Graphics.COLOR_TRANSPARENT);
         dc.drawCircle(_centerX, _centerY, HAIR_R * s);
+        // Lines between the rows of the data column
+        dc.setPenWidth(px(1.2));
+        dc.setColor(COLOR_ROW_LINE, Graphics.COLOR_TRANSPARENT);
+        for (var i = 0; i < 3; i++) {
+            dc.drawLine(COL_X * s, (ROW_LABEL_Y[i] + 34) * s, 346 * s, (ROW_LABEL_Y[i] + 34) * s);
+        }
     }
 
-    //! True when a honeycomb cell centred on (x, y) is drawn, i.e. lies within `fit` of the screen centre.
-    private function isCell(x as Float, y as Float, fit as Float) as Boolean {
-        var dx = x - _centerX;
-        var dy = y - _centerY;
-        return Math.sqrt(dx * dx + dy * dy) <= fit;
+    //! Ring of the honeycomb cell centred on (x, y): 0 = inner, 1 = outer, -1 = not drawn.
+    private function cellRing(x as Float, y as Float) as Number {
+        var dx = (x - _centerX) / _scale;
+        var dy = (y - _centerY) / _scale;
+        var q = dx * dx + dy * dy;
+        if (q > HONEY_MAX * HONEY_MAX || q < HONEY_MIN * HONEY_MIN) { return -1; }
+        return (q > HONEY_OUT * HONEY_OUT) ? 1 : 0;
     }
 
-    //! 36 hexagonal cells; the step meter lights them from the top, clockwise. The next cell to fill is red.
+    //! 36 hexagonal cells of three nested hexagons; the step meter lights them from the top, clockwise. The next cell to fill is red and glows.
     private function drawBezel(dc as Graphics.Dc) as Void {
         var s = _scale;
         for (var k = 0; k < 36; k++) {
-            var deg = 90 - 10 * k;
-            var a = deg * Math.PI / 180.0;
-            var x = _centerX + BEZEL_R * s * Math.cos(a);
-            var y = _centerY - BEZEL_R * s * Math.sin(a);
-            var edge = COLOR_HEX_EDGE;
-            var face = COLOR_HEX_OFF;
+            var a = k * Math.PI / 18.0;
+            var ux = Math.sin(a);
+            var uy = -Math.cos(a);
+            var x = _centerX + BEZEL_R * s * ux;
+            var y = _centerY + BEZEL_R * s * uy;
+            var colors = COLOR_HEX_OFF;
+            var core = 7;
             if (k < _lit) {
-                edge = COLOR_CYAN;
-                face = COLOR_WHITE;
+                colors = COLOR_HEX_LIT;
+                core = 11;
             } else if (k == _lit) {
-                edge = COLOR_RED_HI;
-                face = COLOR_RED;
+                colors = COLOR_HEX_NEXT;
+                fillHex(dc, x, y, ux, uy, 18, COLOR_HEX_NEXT_GLOW);
             }
-            dc.setColor(edge, Graphics.COLOR_TRANSPARENT);
-            dc.fillPolygon(hexPts(x, y, HEX_R * s, deg));
-            dc.setColor(face, Graphics.COLOR_TRANSPARENT);
-            dc.fillPolygon(hexPts(x, y, (HEX_R - 1.4) * s, deg));
+            fillHex(dc, x, y, ux, uy, HEX_R, colors[0]);
+            fillHex(dc, x, y, ux, uy, 14.4, colors[1]);
+            fillHex(dc, x, y, ux, uy, core, (k < _lit && k % 3 == 0) ? COLOR_WHITE : colors[2]);
         }
     }
 
-    //! Vertical DNA strand: two sine strands with rungs, lit from the bottom in proportion to the steps, a bright node at the lit end.
+    //! Hexagon of circumradius r (454 px units) around the device point (x, y) with a vertex along the unit vector (ux, uy).
+    private function fillHex(dc as Graphics.Dc, x as Numeric, y as Numeric, ux as Float, uy as Float, r as Numeric, color as Number) as Void {
+        var ax = ux * r * _scale;
+        var ay = uy * r * _scale;
+        var bx = ax * 0.5 - ay * 0.8660254;   // the vertex turned by 60 degrees; the third one is b - a, the others are opposite
+        var by = ay * 0.5 + ax * 0.8660254;
+        dc.setColor(color, Graphics.COLOR_TRANSPARENT);
+        dc.fillPolygon([[x + ax, y + ay], [x + bx, y + by], [x + bx - ax, y + by - ay], [x - ax, y - ay], [x - bx, y - by], [x + ax - bx, y + ay - by]]);
+    }
+
+    //! Vertical double helix: the strand behind, the rungs, then the strand in front; lit from the bottom in proportion to the steps, a node at the lit end.
     private function drawStrand(dc as Graphics.Dc) as Void {
         var s = _scale;
         var x0 = DNA_X * s;
         var litY = DNA_Y1 - _lit * (DNA_Y1 - DNA_Y0) / 36.0;
-
-        dc.setPenWidth(1);
-        for (var y = DNA_Y0 + 4; y <= DNA_Y1; y += 8) {
-            var a = DNA_AMP * Math.sin(2.0 * Math.PI * (y - DNA_Y0) / DNA_PERIOD);
-            if (a.abs() > 2) {
-                dc.setColor((y >= litY) ? COLOR_RUNG_ON : COLOR_RUNG_OFF, Graphics.COLOR_TRANSPARENT);
-                dc.drawLine(x0 - a * s, y * s, x0 + a * s, y * s);
-            }
+        // Offsets of the first strand every 5 px; one period is ten of them. The second strand is the mirror image.
+        var wave = [];
+        for (var i = 0; i < 10; i++) {
+            wave.add(DNA_AMP * s * Math.sin(i * Math.PI / 5));
         }
 
-        dc.setPenWidth(px(2));
-        for (var strand = 0; strand < 2; strand++) {
-            var phase = strand * Math.PI;
-            var prevX = 0.0;
-            var prevY = 0.0;
-            for (var y = DNA_Y0; y <= DNA_Y1; y += 5) {
-                var xx = x0 + DNA_AMP * s * Math.sin(2.0 * Math.PI * (y - DNA_Y0) / DNA_PERIOD + phase);
-                var yy = y * s;
-                if (y > DNA_Y0) {
-                    dc.setColor((y > litY) ? COLOR_WHITE : COLOR_DNA_OFF, Graphics.COLOR_TRANSPARENT);
-                    dc.drawLine(prevX, prevY, xx, yy);
-                }
-                prevX = xx;
-                prevY = yy;
+        dc.setPenWidth(px(2.2));
+        drawStrands(dc, wave, -1, litY, COLOR_DNA_BACK_ON, COLOR_DNA_BACK_OFF);
+        dc.setPenWidth(px(1.6));
+        for (var y = DNA_Y0 + 5.0; y < DNA_Y1; y += 7.2) {
+            var a = DNA_AMP * s * Math.sin(2.0 * Math.PI * (y - DNA_Y0) / DNA_PERIOD);
+            if (a.abs() > 3 * s) {
+                dc.setColor((y > litY) ? COLOR_RUNG_ON : COLOR_RUNG_OFF, Graphics.COLOR_TRANSPARENT);
+                dc.drawLine(x0 - a, y * s, x0, y * s);
+                dc.setColor((y > litY) ? COLOR_RED_HI : COLOR_RUNG2_OFF, Graphics.COLOR_TRANSPARENT);
+                dc.drawLine(x0, y * s, x0 + a, y * s);
             }
         }
+        dc.setPenWidth(px(3.6));
+        drawStrands(dc, wave, 1, litY, COLOR_WHITE, COLOR_DNA_FRONT_OFF);
 
-        if (_lit > 0) {
-            dc.setColor(COLOR_NODE_GLOW, Graphics.COLOR_TRANSPARENT);
-            dc.fillCircle(x0, litY * s, 8.5 * s);
-            dc.setColor(COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-            dc.fillCircle(x0, litY * s, 4 * s);
+        dc.setColor(COLOR_NODE_GLOW, Graphics.COLOR_TRANSPARENT);
+        dc.fillCircle(x0, litY * s, 8 * s);
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.fillCircle(x0, litY * s, 4.4 * s);
+    }
+
+    //! The parts of the helix in front (side 1) or behind (side -1). The first strand is in front for the first and last quarter of a period.
+    private function drawStrands(dc as Graphics.Dc, wave as Array<Float>, side as Number, litY as Float, on as Number, off as Number) as Void {
+        var s = _scale;
+        for (var i = 0; i < DNA_SEGS; i++) {
+            var k = i % 10;
+            var sign = (k < 2 || k > 7) ? side : -side;
+            var y = DNA_Y0 + 5 * i;
+            // Around the turning points of the wave the strands swap sides in the middle of a segment
+            dc.setColor((y >= litY) ? on : off, Graphics.COLOR_TRANSPARENT);
+            dc.drawLine(DNA_X * s + sign * wave[k], y * s, DNA_X * s + sign * wave[(k + 1) % 10], (y + 5.4) * s);
         }
     }
 
-    //! The insignia, LOGO_H_PX tall (454 px units) and centred on (centre, LOGO_Y).
+    //! The insignia, LOGO_H_PX tall (454 px units) and centred on (centre, LOGO_Y), and the shards: [red, x, y, ...] in 454 px units.
     private function drawLogo(dc as Graphics.Dc) as Void {
         var k  = LOGO_H_PX * _scale / LOGO_H;
         var x0 = _centerX - LOGO_W * k / 2;
         var y0 = LOGO_Y * _scale - LOGO_H * k / 2;
         var data = WatchUi.loadResource(Rez.JsonData.AssassinLogo) as Dictionary;
+        var shards = data["shards"] as Array;
+        for (var i = 0; i < shards.size(); i++) {
+            var f = shards[i] as Array<Numeric>;
+            dc.setColor((f[0] == 1) ? COLOR_RED_HI : COLOR_CYAN, Graphics.COLOR_TRANSPARENT);
+            dc.fillPolygon([[f[1] * _scale, f[2] * _scale], [f[3] * _scale, f[4] * _scale], [f[5] * _scale, f[6] * _scale], [f[7] * _scale, f[8] * _scale]]);
+        }
         var polys = data["polys"] as Array;
         var shapes = [];
         for (var i = 0; i < polys.size(); i++) {
@@ -325,31 +361,31 @@ class AssassinTheme extends ThemeBase {
     //  DYNAMIC LAYER - minute and hour markers, time, data column, ANIMUS bar
     // ================================================================
 
-    //! The step meter lives in the bezel, so this hook draws the two markers riding on it: red = minute, cyan = hour.
+    //! The step meter lives in the bezel, so this hook draws the two markers riding on the hairline: red = minute, cyan = hour.
     public function drawProgressArc(dc as Graphics.Dc) as Void {
         var time = System.getClockTime();
-        dot(dc, 90 - ((time.hour % 12) * 30 + time.min * 0.5), 3.6, COLOR_CYAN);
-        dot(dc, 90 - 6 * time.min, 4.6, COLOR_RED_HI);
+        dot(dc, 90 - ((time.hour % 12) * 30 + time.min * 0.5), 4.4, COLOR_CYAN);
+        dot(dc, 90 - 6 * time.min, 5.4, COLOR_RED_HI);
     }
 
     private function dot(dc as Graphics.Dc, deg as Numeric, r as Float, color as Number) as Void {
         var a = deg * Math.PI / 180.0;
-        var x = _centerX + BEZEL_R * _scale * Math.cos(a);
-        var y = _centerY - BEZEL_R * _scale * Math.sin(a);
+        var x = _centerX + HAIR_R * _scale * Math.cos(a);
+        var y = _centerY - HAIR_R * _scale * Math.sin(a);
         dc.setColor(COLOR_DOT_RING, Graphics.COLOR_TRANSPARENT);
-        dc.fillCircle(x, y, (r + 1.6) * _scale);
+        dc.fillCircle(x, y, (r + 2.4) * _scale);
         dc.setColor(color, Graphics.COLOR_TRANSPARENT);
         dc.fillCircle(x, y, r * _scale);
     }
 
-    //! Hours white on top, minutes cyan below, both left-aligned at TIME_X.
+    //! Hours white on top, minutes cyan below, both centred on TIME_X.
     public function drawTime(dc as Graphics.Dc) as Void {
         var time = System.getClockTime();
         var font = pick(_fTime, Graphics.FONT_NUMBER_HOT);
         dc.setColor(COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        drawBaselineText(dc, TIME_X * _scale, HOUR_BASELINE * _scale, font, time.hour.format("%02d"), Graphics.TEXT_JUSTIFY_LEFT, 0);
+        drawBaselineText(dc, TIME_X * _scale, HOUR_BASELINE * _scale, font, time.hour.format("%02d"), Graphics.TEXT_JUSTIFY_CENTER, 0);
         dc.setColor(COLOR_CYAN, Graphics.COLOR_TRANSPARENT);
-        drawBaselineText(dc, TIME_X * _scale, MIN_BASELINE * _scale, font, time.min.format("%02d"), Graphics.TEXT_JUSTIFY_LEFT, 0);
+        drawBaselineText(dc, TIME_X * _scale, MIN_BASELINE * _scale, font, time.min.format("%02d"), Graphics.TEXT_JUSTIFY_CENTER, 0);
     }
 
     //! The four fields as a column, top to bottom: top left, top right, bottom left, bottom right.
@@ -368,13 +404,15 @@ class AssassinTheme extends ThemeBase {
         var label = data[0] as String;
         if (type == FIELD_DATE) {
             label = Gregorian.info(Time.now(), Time.FORMAT_MEDIUM).day_of_week.toUpper();
+        } else if (type == FIELD_ALTITUDE) {
+            label += " M";
         }
 
         var s = _scale;
-        drawIcon(dc, type, COL_X + 7, labelY - 3);
+        drawIcon(dc, type, COL_X + 9, labelY - 4);
         if (label.length() > 0) {
             dc.setColor(COLOR_CYAN, Graphics.COLOR_TRANSPARENT);
-            drawBaselineText(dc, (COL_X + 22) * s, labelY * s, pick(_fLab, Graphics.FONT_XTINY), label, Graphics.TEXT_JUSTIFY_LEFT, 2);
+            drawBaselineText(dc, (COL_X + 24) * s, labelY * s, pick(_fLab, Graphics.FONT_XTINY), label, Graphics.TEXT_JUSTIFY_LEFT, 2);
         }
         dc.setColor(COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         drawBaselineText(dc, COL_X * s, (labelY + 27) * s, pick(_fVal, Graphics.FONT_XTINY), value, Graphics.TEXT_JUSTIFY_LEFT, 0);
@@ -385,30 +423,25 @@ class AssassinTheme extends ThemeBase {
         var s = _scale;
         dc.setColor(COLOR_CYAN, Graphics.COLOR_TRANSPARENT);
         if (type == FIELD_WEATHER) {
-            dc.setPenWidth(px(3));
-            dc.drawLine(x * s, (y - 6) * s, x * s, (y + 1) * s);
-            dc.fillCircle(x * s, (y + 4) * s, 3.4 * s);
+            dc.setPenWidth(px(3.4));
+            dc.drawLine(x * s, (y - 7) * s, x * s, (y + 1) * s);
+            dc.fillCircle(x * s, (y + 4) * s, 3.8 * s);
         } else if (type == FIELD_ALTITUDE) {
-            dc.setPenWidth(px(1.6));
-            dc.drawLine((x - 8) * s, (y + 5) * s, (x - 2) * s, (y - 5) * s);
-            dc.drawLine((x - 2) * s, (y - 5) * s, (x + 1) * s, y * s);
-            dc.drawLine((x + 1) * s, y * s, (x + 4) * s, (y - 3) * s);
-            dc.drawLine((x + 4) * s, (y - 3) * s, (x + 9) * s, (y + 5) * s);
+            dc.fillPolygon([[(x - 9) * s, (y + 6) * s], [(x - 2) * s, (y - 6) * s], [(x + 4) * s, (y + 6) * s]]);
+            dc.fillPolygon([[(x - 1) * s, (y + 6) * s], [(x + 4.5) * s, (y - 3) * s], [(x + 10) * s, (y + 6) * s]]);
         } else if (type == FIELD_STEPS) {
-            dc.fillCircle((x - 3) * s, (y - 2) * s, 2.6 * s);
-            dc.fillCircle((x + 3.5) * s, (y + 3) * s, 2.6 * s);
+            dc.fillEllipse((x - 3.4) * s, (y - 2) * s, 2.6 * s, 4 * s);
+            dc.fillEllipse((x + 3.6) * s, (y + 2) * s, 2.6 * s, 4 * s);
         } else if (type == FIELD_DATE) {
-            dc.setPenWidth(px(1.6));
+            dc.setPenWidth(px(1.8));
             dc.drawRectangle((x - 6) * s, (y - 5) * s, 12 * s, 11 * s);
-            dc.drawLine((x - 6) * s, (y - 1) * s, (x + 6) * s, (y - 1) * s);
-            dc.drawLine((x - 3) * s, (y - 7) * s, (x - 3) * s, (y - 4) * s);
-            dc.drawLine((x + 3) * s, (y - 7) * s, (x + 3) * s, (y - 4) * s);
+            dc.fillRectangle((x - 6) * s, (y - 5) * s, 12 * s, 4 * s);
         } else {
             dc.fillCircle(x * s, y * s, 2.4 * s);
         }
     }
 
-    //! The battery as the ANIMUS bar under the data column.
+    //! The battery as the ANIMUS row: the percentage over ten small hexagons.
     public function drawBatteryRow(dc as Graphics.Dc) as Void {
         var bat = 0;
         var stats = System.getSystemStats();
@@ -417,16 +450,12 @@ class AssassinTheme extends ThemeBase {
         }
         var s = _scale;
         dc.setColor(COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        drawBaselineText(dc, COL_X * s, BAT_BASELINE * s, pick(_fLab, Graphics.FONT_XTINY),
-            "ANIMUS " + bat.toString() + "%", Graphics.TEXT_JUSTIFY_LEFT, 2);
+        drawBaselineText(dc, _centerX, BAT_BASELINE * s, pick(_fLab, Graphics.FONT_XTINY),
+            "ANIMUS " + bat.toString() + "%", Graphics.TEXT_JUSTIFY_CENTER, 2);
 
-        var y = BAT_BAR_Y * s;
-        var h = px(5);
-        dc.setColor(COLOR_RED_OFF, Graphics.COLOR_TRANSPARENT);
-        dc.fillRectangle(COL_X * s, y, BAT_BAR_W * s, h);
-        if (bat > 0) {
-            dc.setColor(COLOR_RED, Graphics.COLOR_TRANSPARENT);
-            dc.fillRectangle(COL_X * s, y, BAT_BAR_W * s * bat / 100.0, h);
+        var filled = (bat + 5) / 10;
+        for (var i = 0; i < 10; i++) {
+            fillHex(dc, (173 + 12 * i) * s, BAT_CELLS_Y * s, 0.0, -1.0, 6, (i < filled) ? COLOR_RED_HI : COLOR_RED_OFF);
         }
     }
 
