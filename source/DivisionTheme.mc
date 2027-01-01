@@ -62,7 +62,7 @@ class DivisionTheme extends ThemeBase {
             try {
                 _timeFont = Graphics.getVectorFont({
                     :face => ["RobotoCondensedBold", "Swiss721Regular", "RobotoRegular"],
-                    :size => (95.4 * _scale).toNumber()
+                    :size => (96 * _scale).toNumber()
                 });
             } catch (e) { _timeFont = null; }
             try {
