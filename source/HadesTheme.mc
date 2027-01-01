@@ -53,7 +53,8 @@ class HadesTheme extends ThemeBase {
     private const OBOL_Y          = 262;
     private const AOD_SCALE       = 0.9;   // smaller in AOD so the burn-in shift never pushes the ring off screen
     private const EM_PRIDI        = 1.35;  // vector font size (line height) per em, measured on the simulator
-    private const EM_CONDENSED    = 1.172;
+    private const EM_ROBOTO       = 1.172;
+    private const EM_PRIDI_8      = 1.55;  // the Pridi cut of the fēnix 8 generation
     private const EM_SWISS        = 1.0;
 
     private var _fHour as Graphics.VectorFont or Null = null;   // Pridi, 156 em
@@ -81,12 +82,12 @@ class HadesTheme extends ThemeBase {
 
     public function loadResources() as Void {
         refreshState();
-        _fHour = makeFont(156, ["PridiRegularGarmin", "RobotoCondensedBold"], EM_PRIDI);
-        _fMin  = makeFont(56, ["RobotoCondensedBold", "Swiss721Bold"], EM_CONDENSED);
-        _fVal  = makeFont(30, ["Swiss721Regular", "RobotoCondensedBold"], EM_SWISS);
-        _fLab  = makeFont(15, ["Swiss721Regular", "RobotoCondensedBold"], EM_SWISS);
-        _fVal2 = makeFont(27, ["Swiss721Regular", "RobotoCondensedBold"], EM_SWISS);
-        _fSm   = makeFont(17, ["Swiss721Bold", "Swiss721Regular", "RobotoCondensedBold"], EM_SWISS);
+        _fHour = vectorFont(156, ["PridiRegularGarmin", EM_PRIDI, "PridiRegular", EM_PRIDI_8, "RobotoCondensedBold", EM_ROBOTO]);
+        _fMin  = vectorFont(56, ["RobotoCondensedBold", EM_ROBOTO, "Swiss721Bold", EM_SWISS]);
+        _fVal  = vectorFont(30, ["Swiss721Regular", EM_SWISS, "RobotoRegular", EM_ROBOTO, "RobotoCondensedBold", EM_ROBOTO]);
+        _fLab  = vectorFont(15, ["Swiss721Regular", EM_SWISS, "RobotoRegular", EM_ROBOTO, "RobotoCondensedBold", EM_ROBOTO]);
+        _fVal2 = vectorFont(27, ["Swiss721Regular", EM_SWISS, "RobotoRegular", EM_ROBOTO, "RobotoCondensedBold", EM_ROBOTO]);
+        _fSm   = vectorFont(17, ["Swiss721Bold", EM_SWISS, "RobotoMedium", EM_ROBOTO, "RobotoCondensedBold", EM_ROBOTO]);
         ThemeBase.loadResources();
     }
 
@@ -99,19 +100,6 @@ class HadesTheme extends ThemeBase {
         _fLab = null;
         _fSm = null;
         _lit = -1;
-    }
-
-    //! px is the em size; a Garmin vector font is sized by line height, which is `factor` em for the face.
-    private function makeFont(px as Number, faces as Array, factor as Float) as Graphics.VectorFont or Null {
-        if (Graphics has :getVectorFont) {
-            try {
-                return Graphics.getVectorFont({
-                    :face => faces,
-                    :size => (px * factor * _scale + 0.5).toNumber()
-                });
-            } catch (e) {}
-        }
-        return null;
     }
 
     // ================================================================

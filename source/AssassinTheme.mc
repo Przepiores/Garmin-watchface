@@ -69,7 +69,6 @@ class AssassinTheme extends ThemeBase {
     private const BAT_BASELINE    = 356;
     private const BAT_CELLS_Y     = 370;
     private const AOD_SCALE       = 0.9;   // smaller in AOD so the burn-in shift never pushes the ring off screen
-    private const FONT_EM_TO_SIZE = 1.0;   // Swiss721 (the face that resolves here): vector font size equals the em, measured on the simulator
 
     // Insignia: resources/json/assassin_logo.json holds the convex pieces as flat x, y pairs on a 348 x 408 grid
     // (the A body with its flared feet, then the crescent). fillPolygon drops the vertices of long polygons, hence the small pieces.
@@ -119,18 +118,9 @@ class AssassinTheme extends ThemeBase {
 
     //! px is the em size; cut 0 asks for the light cut first (the time), 1 for the regular and 2 for the bold one. The first face that exists wins.
     private function makeFont(px as Number, cut as Number) as Graphics.VectorFont or Null {
-        if (Graphics has :getVectorFont) {
-            var faces = ["Swiss721Regular", "RobotoRegular"];
-            if (cut == 0) { faces = ["Swiss721Light", "Swiss721Regular", "RobotoRegular"]; }
-            if (cut == 2) { faces = ["Swiss721Bold", "Swiss721Regular", "RobotoRegular"]; }
-            try {
-                return Graphics.getVectorFont({
-                    :face => faces,
-                    :size => (px * FONT_EM_TO_SIZE * _scale + 0.5).toNumber()
-                });
-            } catch (e) {}
-        }
-        return null;
+        if (cut == 0) { return vectorFont(px, ["Swiss721Light", 1.0, "Swiss721Regular", 1.0, "RobotoRegular", 1.172]); }
+        if (cut == 2) { return vectorFont(px, ["Swiss721Bold", 1.0, "RobotoMedium", 1.172, "RobotoRegular", 1.172]); }
+        return vectorFont(px, ["Swiss721Regular", 1.0, "RobotoRegular", 1.172]);
     }
 
     // ================================================================

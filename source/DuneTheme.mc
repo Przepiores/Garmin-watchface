@@ -77,7 +77,6 @@ class DuneTheme extends ThemeBase {
     // Colour bands of the body (belly, body, back, highlight): outer and inner edge as fractions of the width, + is outwards
     private const BAND_OUT = [0.5, 0.44, 0.44, 0.36];
     private const BAND_IN  = [-0.5, -0.24, 0.0, 0.24];
-    private const FONT_EM_TO_SIZE = 1.0;   // Swiss721 vector font: size = em, measured on the simulator (see the Hades theme)
 
     private var _fTime  as Graphics.VectorFont or Null = null;   // 120 px
     private var _fValue as Graphics.VectorFont or Null = null;   // 24 px
@@ -124,15 +123,7 @@ class DuneTheme extends ThemeBase {
     }
 
     private function makeFont(px as Number) as Graphics.VectorFont or Null {
-        if (Graphics has :getVectorFont) {
-            try {
-                return Graphics.getVectorFont({
-                    :face => ["Swiss721Bold", "Swiss721Regular", "RobotoCondensedBold"],
-                    :size => (px * FONT_EM_TO_SIZE * _scale + 0.5).toNumber()
-                });
-            } catch (e) {}
-        }
-        return null;
+        return vectorFont(px, ["Swiss721Bold", 1.0, "RobotoMedium", 1.172, "RobotoCondensedBold", 1.172]);
     }
 
     // ================================================================

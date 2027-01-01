@@ -60,17 +60,15 @@ class DivisionTheme extends ThemeBase {
         ThemeBase.init(dc);
         if (Graphics has :getVectorFont) {
             try {
-                var h = dc.getFontHeight(Graphics.FONT_NUMBER_HOT);
                 _timeFont = Graphics.getVectorFont({
                     :face => ["RobotoCondensedBold", "Swiss721Regular", "RobotoRegular"],
-                    :size => (h * 0.6).toNumber()
+                    :size => (95.4 * _scale).toNumber()
                 });
             } catch (e) { _timeFont = null; }
             try {
-                var h2 = dc.getFontHeight(Graphics.FONT_XTINY);
                 _smallFont = Graphics.getVectorFont({
                     :face => ["RobotoCondensedBold", "Swiss721Regular", "RobotoRegular"],
-                    :size => (h2 * 1.25).toNumber()
+                    :size => (41.3 * _scale).toNumber()
                 });
             } catch (e) { _smallFont = null; }
         }

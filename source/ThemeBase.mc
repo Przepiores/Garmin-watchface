@@ -316,6 +316,24 @@ class ThemeBase {
 
     // ── Shared utility methods ─────────────────────────────────────
 
+    //! First vector font that the watch has. `faces` alternates a face name and its line height per em: a Garmin vector font is sized by
+    //! line height, so the fēnix 8 generation (Roboto and another Pridi instead of Swiss 721) needs its own factor to come out as large.
+    //! px is the em size on the 454 px face.
+    protected function vectorFont(px as Number, faces as Array) as Graphics.VectorFont or Null {
+        if (Graphics has :getVectorFont) {
+            for (var i = 0; i < faces.size(); i += 2) {
+                try {
+                    var font = Graphics.getVectorFont({
+                        :face => faces[i] as String,
+                        :size => (px * (faces[i + 1] as Float) * _scale + 0.5).toNumber()
+                    });
+                    if (font != null) { return font; }
+                } catch (e) {}
+            }
+        }
+        return null;
+    }
+
     //! Day is 06:00..18:00; the themes with a night version switch to it for the rest of the day.
     protected function isNight() as Boolean {
         var hour = System.getClockTime().hour;

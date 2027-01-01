@@ -41,7 +41,7 @@ class DawnwalkerTheme extends ThemeBase {
     private const ARC_R_TOP       = 177;   // radial text radius of the two top fields (clockwise)
     private const ARC_R_BOTTOM    = 191;   // ... of the two bottom fields (counter-clockwise)
     private const AOD_SCALE       = 0.9;   // smaller in AOD so the burn-in shift never pushes the rim off screen
-    private const FONT_EM_TO_SIZE = 1.35;  // Pridi: vector font size (line height) per em, measured on the simulator
+    private const FONT_PRIDI_8    = 1.55;  // vector font size per em of the Pridi cut in the fēnix 8 generation
 
     private var _fTime   = null;                                         // bitmap font (digits and colon) or the Pridi vector font, 90 px
     private var _fTag    as Graphics.VectorFont or Null = null;          // 20 px
@@ -105,15 +105,7 @@ class DawnwalkerTheme extends ThemeBase {
 
     //! px is the em size; a Garmin vector font is sized by line height, which is 1.35 em for Pridi.
     private function makeFont(px as Number) as Graphics.VectorFont or Null {
-        if (Graphics has :getVectorFont) {
-            try {
-                return Graphics.getVectorFont({
-                    :face => ["PridiRegularGarmin", "RobotoCondensedBold"],
-                    :size => (px * FONT_EM_TO_SIZE * _scale + 0.5).toNumber()
-                });
-            } catch (e) {}
-        }
-        return null;
+        return vectorFont(px, ["PridiRegularGarmin", 1.35, "PridiRegular", FONT_PRIDI_8, "RobotoCondensedBold", 1.172]);
     }
 
     // ================================================================
